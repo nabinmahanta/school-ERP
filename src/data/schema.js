@@ -1,0 +1,239 @@
+export const SUPABASE_SQL_SCHEMA = `-- ====================================================================
+-- EDUSPHERE ERP - POSTGRESQL SUPABASE SCHEMA (11 CORE TABLES + RLS)
+-- ====================================================================
+
+-- 1. Profiles (Users & Roles linked to Supabase Auth)
+CREATE TABLE IF NOT EXISTS profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  email TEXT UNIQUE NOT NULL,
+  role TEXT CHECK (role IN ('super_admin', 'teacher', 'student', 'parent')) DEFAULT 'student',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 2. Students Master (Includes PEN Number & APAAR ID)
+CREATE TABLE IF NOT EXISTS students (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  registration_id TEXT UNIQUE NOT NULL,
+  roll_no INT,
+  full_name TEXT NOT NULL,
+  father_name TEXT NOT NULL,
+  mother_name TEXT NOT NULL,
+  dob DATE,
+  gender TEXT CHECK (gender IN ('Male', 'Female', 'Other')),
+  blood_group TEXT,
+  aadhar_no TEXT,
+  pen_number TEXT,
+  apaar_id TEXT,
+  class_id TEXT NOT NULL,
+  section TEXT DEFAULT 'A',
+  admission_date DATE DEFAULT CURRENT_DATE,
+  category TEXT DEFAULT 'General',
+  religion TEXT DEFAULT 'Hindu',
+  address TEXT,
+  road_side_landmark TEXT,
+  distance_from_school TEXT,
+  car_needed TEXT CHECK (car_needed IN ('Yes', 'No')),
+  parent_qualification TEXT,
+  mobile_no TEXT NOT NULL,
+  alternative_number TEXT,
+  photo_url TEXT,
+  status TEXT CHECK (status IN ('Active', 'Inactive', 'Passed Out')) DEFAULT 'Active',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 3. Admission Enquiries (CRM)
+CREATE TABLE IF NOT EXISTS admission_enquiries (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_name TEXT NOT NULL,
+  father_name TEXT NOT NULL,
+  mobile_no TEXT NOT NULL,
+  class_interested_in TEXT NOT NULL,
+  address TEXT,
+  remarks TEXT,
+  status TEXT CHECK (status IN ('New', 'Form Issued', 'Admitted')) DEFAULT 'New',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 4. Fees Structure
+CREATE TABLE IF NOT EXISTS fees_structure (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  class_id TEXT NOT NULL,
+  fee_type TEXT CHECK (fee_type IN ('Admission', 'Tuition', 'Computer', 'Transport')) NOT NULL,
+  amount NUMERIC(10, 2) NOT NULL CHECK (amount >= 0),
+  UNIQUE (class_id, fee_type)
+);
+
+-- 5. Fee Transactions
+CREATE TABLE IF NOT EXISTS fee_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  receipt_no TEXT UNIQUE NOT NULL,
+  fee_heads JSONB NOT NULL,
+  month TEXT NOT NULL,
+  amount_paid NUMERIC(10, 2) NOT NULL CHECK (amount_paid >= 0),
+  payment_mode TEXT CHECK (payment_mode IN ('UPI', 'Cash', 'Bank Transfer', 'Cheque')) DEFAULT 'UPI',
+  date DATE DEFAULT CURRENT_DATE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 6. Attendance Terminal Log
+CREATE TABLE IF NOT EXISTS attendance (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  date DATE DEFAULT CURRENT_DATE,
+  time TIME DEFAULT CURRENT_TIME,
+  status TEXT CHECK (status IN ('Present', 'Absent', 'Late')) DEFAULT 'Present',
+  mode TEXT DEFAULT 'Barcode',
+  UNIQUE (student_id, date)
+);
+
+-- 7. Examinations
+CREATE TABLE IF NOT EXISTS exams (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  exam_name TEXT NOT NULL,
+  class_id TEXT NOT NULL,
+  session TEXT DEFAULT '2026-27',
+  start_date DATE,
+  end_date DATE,
+  center_name TEXT DEFAULT 'Main Academic Block - Hall A',
+  subjects JSONB DEFAULT '[]'::jsonb,
+  routine JSONB DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 8. Admit Cards
+CREATE TABLE IF NOT EXISTS admit_cards (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  exam_id UUID NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  roll_number TEXT NOT NULL,
+  center_name TEXT,
+  instructions TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (student_id, exam_id)
+);
+
+-- 9. Marks & Grades
+CREATE TABLE IF NOT EXISTS marks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  exam_id UUID NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+  subject_id TEXT NOT NULL,
+  theory_marks_obtained NUMERIC(6, 2) DEFAULT 0 CHECK (theory_marks_obtained >= 0),
+  practical_marks_obtained NUMERIC(6, 2) DEFAULT 0 CHECK (practical_marks_obtained >= 0),
+  total_max_marks NUMERIC(6, 2) DEFAULT 100 CHECK (total_max_marks > 0),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (student_id, exam_id, subject_id)
+);
+
+-- 10. School Expenses
+CREATE TABLE IF NOT EXISTS expenses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  category TEXT NOT NULL,
+  amount NUMERIC(10, 2) NOT NULL CHECK (amount >= 0),
+  date DATE DEFAULT CURRENT_DATE,
+  description TEXT
+);
+
+-- 11. Circulars & Notices
+CREATE TABLE IF NOT EXISTS notices (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  target_audience TEXT CHECK (target_audience IN ('All', 'Students', 'Teachers')) DEFAULT 'All',
+  created_at DATE DEFAULT CURRENT_DATE
+);
+
+-- ====================================================================
+-- PERFORMANCE INDEXES
+-- ====================================================================
+CREATE INDEX IF NOT EXISTS idx_students_class_sec ON students(class_id, section);
+CREATE INDEX IF NOT EXISTS idx_students_pen ON students(pen_number);
+CREATE INDEX IF NOT EXISTS idx_fee_tx_student ON fee_transactions(student_id);
+CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance(date, student_id);
+CREATE INDEX IF NOT EXISTS idx_marks_exam_student ON marks(exam_id, student_id);
+
+-- ====================================================================
+-- ROW LEVEL SECURITY (RLS) POLICIES
+-- ====================================================================
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE students ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admission_enquiries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fees_structure ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fee_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE attendance ENABLE ROW LEVEL SECURITY;
+ALTER TABLE exams ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admit_cards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE marks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notices ENABLE ROW LEVEL SECURITY;
+
+-- Safe helper to read current user role without recursive RLS lookup
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS TEXT
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT role FROM public.profiles WHERE id = auth.uid();
+$$;
+
+-- Profiles: users read own profile; super_admin manages all
+CREATE POLICY "profiles_self_read" ON profiles
+  FOR SELECT USING (auth.uid() = id OR public.current_user_role() = 'super_admin');
+CREATE POLICY "profiles_admin_all" ON profiles
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+
+-- Students: admin full access; teachers read; students/parents read own record
+CREATE POLICY "students_admin_all" ON students
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+CREATE POLICY "students_staff_read" ON students
+  FOR SELECT USING (public.current_user_role() IN ('teacher') OR user_id = auth.uid());
+
+-- Admission Enquiries, Fees Structure, Fee Transactions, Expenses: super_admin only
+CREATE POLICY "enquiries_admin_all" ON admission_enquiries
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+CREATE POLICY "fees_structure_read" ON fees_structure
+  FOR SELECT USING (auth.role() = 'authenticated');
+CREATE POLICY "fees_structure_admin_write" ON fees_structure
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+CREATE POLICY "fee_tx_admin_all" ON fee_transactions
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+CREATE POLICY "expenses_admin_all" ON expenses
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+
+-- Attendance & Marks: admin + teachers can read/write; students read own
+CREATE POLICY "attendance_staff_all" ON attendance
+  FOR ALL USING (public.current_user_role() IN ('super_admin', 'teacher'))
+  WITH CHECK (public.current_user_role() IN ('super_admin', 'teacher'));
+CREATE POLICY "marks_staff_all" ON marks
+  FOR ALL USING (public.current_user_role() IN ('super_admin', 'teacher'))
+  WITH CHECK (public.current_user_role() IN ('super_admin', 'teacher'));
+
+-- Exams, Admit Cards, Notices: authenticated read; admin write
+CREATE POLICY "exams_auth_read" ON exams
+  FOR SELECT USING (auth.role() = 'authenticated');
+CREATE POLICY "exams_admin_write" ON exams
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+CREATE POLICY "admit_cards_auth_read" ON admit_cards
+  FOR SELECT USING (auth.role() = 'authenticated');
+CREATE POLICY "admit_cards_admin_write" ON admit_cards
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+CREATE POLICY "notices_auth_read" ON notices
+  FOR SELECT USING (auth.role() = 'authenticated');
+CREATE POLICY "notices_admin_write" ON notices
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+`;

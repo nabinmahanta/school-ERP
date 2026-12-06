@@ -1,0 +1,1044 @@
+@import '@mawtech/glass-ui/styles.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  background-color: #070b14;
+  color: #f8fafc;
+}
+
+/* Modern VisionOS Gradient Glassmorphism (Replaces all flat white backgrounds) */
+:root {
+  --glass-gradient-surface: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+  --glass-gradient-elevated: linear-gradient(135deg, rgba(30, 41, 59, 0.88) 0%, rgba(15, 23, 42, 0.94) 100%);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-border-glow: rgba(99, 102, 241, 0.35);
+  --glass-blur: 24px;
+}
+
+/* Modern Gradient Canvas */
+.modern-gradient-canvas {
+  background: radial-gradient(circle at 10% 20%, #1e1b4b 0%, #0c1222 45%, #050811 100%) !important;
+  color: #f1f5f9;
+}
+
+/* =========================================================
+   Admin Dashboard V7 (Emerald Forest Dark Glass - Image 2)
+   ========================================================= */
+.theme-v7-dark {
+  background: radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.12) 0%, transparent 45%),
+              radial-gradient(circle at 85% 80%, rgba(20, 184, 166, 0.1) 0%, transparent 40%),
+              linear-gradient(135deg, #071510 0%, #0c231a 45%, #05100c 100%) !important;
+  color: #f1fbf6 !important;
+}
+
+.theme-v7-dark .glass-panel {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%),
+              linear-gradient(180deg, rgba(14, 39, 30, 0.78) 0%, rgba(9, 24, 18, 0.9) 100%) !important;
+  border-color: rgba(52, 211, 153, 0.18) !important;
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.55), inset 0 1px 1px 0 rgba(255, 255, 255, 0.15) !important;
+}
+
+.theme-v7-dark .glass-sidebar {
+  background: linear-gradient(180deg, rgba(8, 22, 16, 0.95) 0%, rgba(12, 33, 24, 0.92) 100%) !important;
+  border-color: rgba(52, 211, 153, 0.15) !important;
+}
+
+.theme-v7-dark .glass-header {
+  background: linear-gradient(180deg, rgba(8, 22, 16, 0.92) 0%, rgba(11, 30, 22, 0.85) 100%) !important;
+  border-color: rgba(52, 211, 153, 0.15) !important;
+}
+
+/* =========================================================
+   Lullo Soft Warm Sand Pastel Glass (Image 1)
+   ========================================================= */
+.theme-lullo-light {
+  background: radial-gradient(circle at 10% 20%, rgba(235, 215, 195, 0.6) 0%, transparent 40%),
+              radial-gradient(circle at 90% 80%, rgba(245, 225, 205, 0.5) 0%, transparent 45%),
+              linear-gradient(135deg, #faf5ef 0%, #f6ede3 50%, #eee3d5 100%) !important;
+  color: #2b211a !important;
+}
+
+.theme-lullo-light .glass-panel {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.65) 100%) !important;
+  border-color: rgba(220, 206, 190, 0.8) !important;
+  box-shadow: 0 16px 36px -10px rgba(120, 90, 60, 0.08), inset 0 1px 1px 0 rgba(255, 255, 255, 0.9) !important;
+  color: #2b211a !important;
+}
+
+.theme-lullo-light .glass-sidebar {
+  background: linear-gradient(180deg, rgba(246, 237, 227, 0.96) 0%, rgba(239, 228, 215, 0.92) 100%) !important;
+  border-color: rgba(220, 206, 190, 0.8) !important;
+  color: #2b211a !important;
+}
+
+.theme-lullo-light .glass-header {
+  background: linear-gradient(180deg, rgba(250, 243, 235, 0.95) 0%, rgba(243, 233, 221, 0.88) 100%) !important;
+  border-color: rgba(220, 206, 190, 0.8) !important;
+  color: #2b211a !important;
+}
+
+
+/* Modern Gradient Glass Panel (No flat white!) */
+.glass-panel {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%),
+              rgba(0, 240, 255, 0.3) !important;
+  background-color: rgba(0, 240, 255, 0.3) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.6), inset 0 1px 1px 0 rgba(255, 255, 255, 0.15) !important;
+  color: #f8fafc !important;
+}
+
+/* =========================================================
+   Universal Select & Option List Styling (rgba(0, 240, 255, 0.3))
+   ========================================================= */
+select,
+.bg-slate-900\/90,
+.bg-slate-900,
+[class*="bg-slate-900\/90"],
+[class*="bg-slate-900"],
+.bg-glass-card,
+[class*="bg-glass-card"] {
+  background-color: rgba(0, 240, 255, 0.3) !important;
+  color: #ffffff !important;
+}
+
+select:focus {
+  background-color: rgba(0, 240, 255, 0.4) !important;
+  border-color: rgba(0, 240, 255, 0.85) !important;
+  box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.25) !important;
+  outline: none !important;
+}
+
+/* Ensure native popup option menus are solid dark with crisp high-contrast white text */
+select option,
+select optgroup {
+  background-color: #070d18 !important;
+  color: #ffffff !important;
+  padding: 8px 12px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+
+select option:hover,
+select option:focus,
+select option:checked {
+  background-color: #103355 !important;
+  color: #00f0ff !important;
+}
+
+.glass-panel-elevated {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.88) 0%, rgba(15, 23, 42, 0.95) 100%) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.75), 0 0 35px -5px rgba(99, 102, 241, 0.25), inset 0 1px 2px 0 rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+}
+
+.glass-panel-subtle {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%),
+              linear-gradient(180deg, rgba(15, 23, 42, 0.55) 0%, rgba(15, 23, 42, 0.7) 100%) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #e2e8f0 !important;
+}
+
+.glass-header {
+  background: linear-gradient(180deg, rgba(9, 14, 28, 0.92) 0%, rgba(15, 23, 42, 0.82) 100%) !important;
+  backdrop-filter: blur(24px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5) !important;
+  color: #ffffff !important;
+}
+
+.glass-sidebar {
+  background: linear-gradient(180deg, rgba(7, 11, 20, 0.96) 0%, rgba(11, 18, 36, 0.92) 100%) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 10px 0 35px -10px rgba(0, 0, 0, 0.5) !important;
+}
+
+.glass-dark-card {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(9, 13, 24, 0.92) 100%) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 20px 48px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px 0 rgba(255, 255, 255, 0.15) !important;
+  color: #ffffff !important;
+}
+
+.glass-input {
+  background: rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3) !important;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.glass-input:focus {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(0, 240, 255, 0.7) !important;
+  box-shadow: 0 0 0 4px rgba(0, 240, 255, 0.15), 0 0 20px rgba(0, 240, 255, 0.2) !important;
+  color: #ffffff !important;
+}
+
+.glass-input option {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+
+.glass-button-glow {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #06b6d4 100%) !important;
+  background-size: 200% 200% !important;
+  animation: aurora-shift 6s ease infinite !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  box-shadow: 0 8px 25px -4px rgba(99, 102, 241, 0.5), inset 0 1px 1px 0 rgba(255, 255, 255, 0.6) !important;
+  transition: all 0.25s ease !important;
+  color: #ffffff !important;
+}
+
+.glass-button-glow:hover {
+  transform: translateY(-1.5px) !important;
+  box-shadow: 0 12px 35px -4px rgba(99, 102, 241, 0.7), 0 0 25px rgba(0, 240, 255, 0.4), inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.7) !important;
+}
+
+@keyframes aurora-shift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translate(0px, 0px) scale(1); }
+  50% { transform: translate(30px, -25px) scale(1.08); }
+}
+
+@keyframes float-reverse {
+  0%, 100% { transform: translate(0px, 0px) scale(1); }
+  50% { transform: translate(-25px, 30px) scale(0.92); }
+}
+
+.animate-float-slow {
+  animation: float-slow 12s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: float-reverse 15s ease-in-out infinite;
+}
+
+.neumorphic-soft {
+  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.1);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.neumorphic-soft:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 24px 48px -10px rgba(99, 102, 241, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.15);
+}
+
+.neumorphic-inset {
+  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.5), inset -1px -1px 2px rgba(255, 255, 255, 0.1);
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  @page admitCardPage {
+    size: A5 landscape;
+    margin: 0;
+  }
+
+  @page receiptPage {
+    size: A5 landscape;
+    margin: 0;
+  }
+
+  @page idCardsPage {
+    size: 58mm 90mm;
+    margin: 0;
+  }
+
+  @page birthdayCardPage {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  @page reportPage {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body,
+  #root,
+  .theme-v7-dark,
+  .modern-gradient-canvas,
+  .theme-lullo-light,
+  main {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+  }
+
+  .theme-v7-dark .glass-panel,
+  .glass-panel {
+    background: transparent !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  /* Fee receipt: print only the receipt on A5 landscape, pure white background, no green color */
+  .fee-print-grid {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .theme-v7-dark .fee-print-receipt,
+  .fee-print-receipt,
+  .fee-print-receipt.glass-panel {
+    page: receiptPage;
+    width: 210mm !important;
+    height: 148mm !important;
+    max-width: 210mm !important;
+    max-height: 148mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 8mm 10mm !important;
+    margin: 0 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    overflow: hidden !important;
+  }
+
+  .fee-print-receipt .printable-area {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    border: 2px solid #000000 !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    padding: 7mm 9mm !important;
+  }
+
+  .fee-print-receipt .printable-area * {
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+
+  .fee-print-receipt .printable-area img {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .fee-print-receipt .printable-area .border-indigo-900 {
+    border-color: #000000 !important;
+  }
+
+  /* Table Header & Rows: Ensure headers (S.No, Fee Particulars, Months, Mode, Amount) are fully visible */
+  .fee-print-receipt .printable-area table thead tr,
+  .fee-print-receipt .printable-area table thead th {
+    background-color: #f1f5f9 !important;
+    color: #000000 !important;
+    font-weight: 800 !important;
+    border-top: 2px solid #000000 !important;
+    border-bottom: 2px solid #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .fee-print-receipt .printable-area table tbody td {
+    color: #000000 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+  }
+
+  .fee-print-receipt .printable-area [class*="bg-indigo-"] {
+    background-color: #000000 !important;
+    color: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .fee-print-receipt .printable-area [class*="bg-indigo-"] * {
+    color: #ffffff !important;
+  }
+
+  .fee-print-receipt .printable-area [class*="text-indigo-"] {
+    color: #000000 !important;
+  }
+
+  .fee-print-receipt .printable-area [class*="bg-emerald-"] {
+    background-color: transparent !important;
+    color: #000000 !important;
+    border: none !important;
+  }
+
+  .fee-print-receipt .printable-area [class*="text-emerald-"] {
+    color: #000000 !important;
+  }
+
+  .fee-print-receipt .printable-area [class*="bg-slate-"] {
+    background-color: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #000000 !important;
+  }
+
+  /* Each admit card prints on its own A5 sheet (210mm x 148mm landscape).
+     Cards are top/bottom page-safe so they can be printed on A5 paper or
+     cut from an A4 sheet. */
+  .admit-cards-area {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .admit-cards-area.space-y-12 > * + *,
+  .admit-cards-area .space-y-6 > * + * {
+    margin-top: 0 !important;
+  }
+
+  /* Dissolve A5 scale container for print */
+  .admit-a5-scale-wrapper {
+    display: block !important;
+    overflow: visible !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .admit-a5-outer-box,
+  .admit-a5-inner-canvas {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    transform: none !important;
+    position: static !important;
+    max-width: none !important;
+  }
+
+  .admit-card-sheet {
+    page: admitCardPage;
+    width: 210mm;
+    height: 148mm;
+    box-sizing: border-box;
+    padding: 8mm;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .admit-cards-area > div:last-child > .admit-card-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  /* The card fills the 190mm x 128.5mm printable box left inside the sheet. */
+  .admit-card-sheet,
+  .admit-card-sheet .printable-card {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  .admit-card-sheet .printable-card {
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 7mm 8mm !important;
+    border-radius: 3mm !important;
+    border: 2px solid #000000 !important;
+    box-shadow: none !important;
+    box-sizing: border-box;
+    overflow: hidden;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .admit-card-sheet .printable-card *:not(.admit-card-title-box) {
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: #000000 !important;
+  }
+
+  .admit-card-sheet .admit-card-title-box {
+    display: inline-block !important;
+    background-color: #000000 !important;
+    color: #ffffff !important;
+    border: 2px solid #000000 !important;
+    font-weight: 900 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .admit-card-sheet .printable-card .admit-instructions {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 1px solid #000000 !important;
+  }
+
+  .admit-card-sheet .admit-schedule-table thead tr,
+  .admit-card-sheet .admit-schedule-table thead th {
+    background: transparent !important;
+    background-color: transparent !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
+  }
+
+  .admit-card-sheet .admit-schedule-table tbody tr,
+  .admit-card-sheet .admit-schedule-table tbody td {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+
+  /* Compact print typography so all four Bengali instructions fit. */
+  .admit-card-sheet .printable-card .admit-instructions {
+    padding: 3mm 3.5mm !important;
+    margin-bottom: 2.5mm !important;
+  }
+
+  .admit-card-sheet .printable-card .admit-instructions-title {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+    margin-bottom: 1.5mm !important;
+  }
+
+  .admit-card-sheet .printable-card .admit-instructions-list {
+    font-size: 10px !important;
+    line-height: 1.4 !important;
+  }
+
+  .admit-card-sheet .printable-card .admit-instructions-list > li + li {
+    margin-top: 1mm !important;
+  }
+
+  /* Keep the passport photo at its exact 35mm x 45mm physical size. */
+  .admit-card-sheet .printable-card .admit-photo-box {
+    width: 27mm !important;
+    height: 35mm !important;
+  }
+
+  /* Fit the full marksheet-based subject schedule on the back page.
+     Rows share a fixed height so all 16 subjects fill one A5 sheet without
+     spilling onto a second page. */
+  .admit-card-sheet .admit-schedule-table {
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+    width: 100% !important;
+    table-layout: fixed;
+  }
+
+  .admit-card-sheet .admit-schedule-table th,
+  .admit-card-sheet .admit-schedule-table td {
+    padding: 1.5px 5px !important;
+  }
+
+  .admit-card-sheet .admit-schedule-table th:nth-child(1),
+  .admit-card-sheet .admit-schedule-table td:nth-child(1) {
+    width: 27%;
+  }
+
+  .admit-card-sheet .admit-schedule-table th:nth-child(2),
+  .admit-card-sheet .admit-schedule-table td:nth-child(2) {
+    width: 22%;
+  }
+
+  .admit-card-sheet .admit-schedule-table th:nth-child(4),
+  .admit-card-sheet .admit-schedule-table td:nth-child(4) {
+    width: 11%;
+  }
+
+  .admit-card-sheet .admit-schedule-table th:nth-child(5),
+  .admit-card-sheet .admit-schedule-table td:nth-child(5) {
+    width: 13%;
+  }
+
+  .admit-card-sheet .admit-schedule-table tbody tr {
+    height: 5.4mm;
+  }
+
+  .admit-card-sheet .admit-schedule-table tbody td {
+    vertical-align: middle;
+  }
+
+  /* Student ID cards: CR80 (85.6 × 54 mm) portrait + 2 mm bleed on all sides. */
+  .id-cards-print-wrap {
+    overflow: visible !important;
+    padding-bottom: 0 !important;
+    margin-top: 0 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+  }
+
+  .id-cards-area {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+  }
+
+  .id-card-sheet {
+    page: idCardsPage;
+    width: 57.98mm;
+    height: 89.6mm;
+    box-sizing: border-box;
+    overflow: hidden;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+  }
+
+  .id-card-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .id-card-sheet .id-card {
+    width: 100% !important;
+    height: 100% !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    border: 1px solid #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .id-card-sheet .id-card,
+  .id-card-sheet .id-card * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+  }
+
+  /* Birthday Cards: EXACTLY 1 A4 PAGE PER CARD - PRESERVE ORIGINAL DESIGN AS ATTACHED PDF */
+  .birthday-cards-area {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    background: transparent !important;
+  }
+
+  .birthday-cards-print-grid {
+    display: block !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+  }
+
+  .birthday-card-sheet {
+    page: birthdayCardPage;
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    max-height: 297mm !important;
+    box-sizing: border-box !important;
+    padding: 10mm 12mm !important;
+    margin: 0 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    break-after: page !important;
+    page-break-after: always !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .birthday-card-sheet:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+
+  .birthday-card-printable {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    box-sizing: border-box !important;
+    border-width: 3px !important;
+    border-color: #f59e0b !important;
+    box-shadow: none !important;
+    border-radius: 8mm !important;
+    padding: 12mm 14mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Reports Section: Greyscale A4 Portrait Print Output */
+  .reports-printable-area {
+    page: reportPage;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    filter: grayscale(100%) !important;
+    -webkit-filter: grayscale(100%) !important;
+  }
+
+  .reports-printable-area .glass-panel {
+    background: #ffffff !important;
+    background-image: none !important;
+    border: 1px solid #1f2937 !important;
+    box-shadow: none !important;
+    border-radius: 4px !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+
+  .reports-printable-area .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  .reports-printable-area table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+  }
+
+  .reports-printable-area th,
+  .reports-printable-area td {
+    border: 1px solid #9ca3af !important;
+    color: #000000 !important;
+    padding: 5px 7px !important;
+    font-size: 10px !important;
+  }
+
+  .reports-printable-area thead tr {
+    background: #e5e7eb !important;
+    color: #000000 !important;
+  }
+
+  .reports-printable-area * {
+    color: #000000 !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border-color: #9ca3af !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Marksheet & Progress Report */
+@layer components {
+.marksheet-root {
+  --ms-handwritten-font: 'Kalam', cursive;
+  --ms-handwritten-color: #111827;
+  --ms-handwritten-weight: 700;
+  --ms-handwritten-size: 1.08rem;
+  --ms-handwritten-spacing: 0.2px;
+  font-family: 'Inter', Arial, sans-serif;
+  background-color: #d6d3cd;
+  background-image: radial-gradient(#b8b3a8 1px, transparent 1px);
+  background-size: 20px 20px;
+  border-radius: 1rem;
+  padding: 1.5rem 0.5rem;
+}
+
+.marksheet-root.digital-mode {
+  --ms-handwritten-font: 'Inter', Arial, sans-serif;
+  --ms-handwritten-color: #0f172a;
+  --ms-handwritten-weight: 600;
+  --ms-handwritten-size: 0.85rem;
+}
+
+.marksheet-root :where(.handwritten) {
+  font-family: var(--ms-handwritten-font);
+  color: var(--ms-handwritten-color);
+  font-weight: var(--ms-handwritten-weight);
+  font-size: var(--ms-handwritten-size);
+  line-height: 1;
+  letter-spacing: var(--ms-handwritten-spacing);
+}
+
+.marksheet-root :where(.report-table) {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+:where(.marksheet-root .report-table th),
+:where(.marksheet-root .report-table td) {
+  border: 1px solid #374151;
+  padding: 2px 3px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.marksheet-root :where(.side-table) {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+:where(.marksheet-root .side-table th),
+:where(.marksheet-root .side-table td) {
+  border: 1px solid #374151;
+  padding: 2px 5px;
+  vertical-align: middle;
+}
+
+.marksheet-root .header-banner {
+  background-color: #3b4970;
+  color: #ffffff;
+}
+
+.marksheet-root .table-main-header {
+  background-color: #466289;
+  color: #ffffff;
+}
+
+.marksheet-root .table-sub-header {
+  background-color: #8fa6c9;
+  color: #ffffff;
+}
+
+.marksheet-root :where(.subject-cell) {
+  background-color: #eef0f4;
+  font-weight: 700;
+  font-size: 8.5px;
+  letter-spacing: 0.2px;
+  color: #111827;
+}
+
+.marksheet-root [contenteditable="true"] {
+  outline: 1.5px dashed #3b82f6;
+  background-color: rgba(59, 130, 246, 0.06);
+  border-radius: 2px;
+}
+
+.marksheet-papers {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  width: 1150px;
+  max-width: 1150px;
+  margin-left: auto;
+  margin-right: auto;
+}
+}
+
+/* Inline-editable admit-card exam routine cells */
+.routine-editing {
+  outline: 1.5px dashed #2563eb;
+  outline-offset: -1.5px;
+  background-color: rgba(59, 130, 246, 0.08);
+  cursor: text;
+}
+
+/* Student ID card preview shadow (removed for printing) */
+.id-card {
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  outline: 0.2mm solid rgba(15, 23, 42, 0.16);
+}
+
+@media print {
+  .id-card {
+    outline: none !important;
+  }
+}
+
+@media print {
+  .routine-editing {
+    outline: none !important;
+    background-color: transparent !important;
+  }
+}
+
+@media print {
+  @page marksheetPage {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  .marksheet-root {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .marksheet-root .no-print {
+    display: none !important;
+  }
+
+  .marksheet-papers {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+
+  .marksheet-root .marksheet-sheet {
+    page: marksheetPage;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    padding: 20mm 10mm 3mm !important;
+    margin: 0 !important;
+    break-inside: avoid;
+    break-after: page;
+  }
+
+  .marksheet-root .report-table tr,
+  .marksheet-root .side-table tr {
+    height: auto !important;
+  }
+
+  .marksheet-root .report-table th,
+  .marksheet-root .report-table td {
+    padding: 0 2px !important;
+  }
+
+  .marksheet-root .report-table tbody tr {
+    height: 5.9mm !important;
+  }
+
+  .marksheet-root .report-table tbody tr.print-fixed-row td,
+  .marksheet-root .report-table tbody tr.print-fixed-row div,
+  .marksheet-root .report-table tbody tr.print-fixed-row span {
+    line-height: 1 !important;
+  }
+
+  .marksheet-root .marksheet-sheet > div:last-child {
+    margin-top: 2mm !important;
+  }
+
+  .marksheet-root .side-table th,
+  .marksheet-root .side-table td {
+    padding: 1px 3px !important;
+  }
+
+  /* Kalam glyphs are taller than their line-box. Give handwritten side-table
+     values room so the Grand Percentage / Grade / Position row (and the
+     attendance / position rows) don't spill into neighbouring rows on print. */
+  .marksheet-root .side-table .handwritten {
+    line-height: 1.6 !important;
+  }
+
+  /* Keep the data row of the Grand Percentage / Grade / Position table
+     explicitly sized in print so it stays visible and never collapses onto
+     the header row above it. */
+  .marksheet-root .grand-table tbody tr,
+  .marksheet-root .grand-table tbody td {
+    height: 7.5mm !important;
+  }
+
+  .marksheet-root .grand-table tbody td {
+    vertical-align: middle !important;
+    line-height: 1.2 !important;
+  }
+
+  .marksheet-root [contenteditable="true"] {
+    outline: none !important;
+    background-color: transparent !important;
+  }
+
+  .marksheet-root .marksheet-sheet:last-child {
+    break-after: auto;
+  }
+
+  .marksheet-root * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+/* Screen mode A5 Admit Card Scaler & Aspect Ratio */
+.admit-a5-scale-wrapper {
+  width: 100%;
+  max-width: 100%;
+}
+
+.admit-card-sheet .admit-schedule-table {
+  font-size: 10px;
+  line-height: 1.25;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.admit-card-sheet .admit-schedule-table th,
+.admit-card-sheet .admit-schedule-table td {
+  padding: 1.5px 5px;
+  vertical-align: middle;
+}
+

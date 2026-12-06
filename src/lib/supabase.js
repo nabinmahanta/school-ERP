@@ -1,0 +1,166 @@
+/**
+ * Lightweight, zero-dependency Supabase REST & Auth client.
+ * Uses only public VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (protected by RLS).
+ * Never place SUPABASE_SERVICE_ROLE_KEY in frontend code.
+ */
+
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const SESSION_KEY = 'edusphere_supabase_session';
+
+export function isSupabaseConfigured() {
+  return Boolean(
+    SUPABASE_URL &&
+    SUPABASE_ANON_KEY &&
+    /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(SUPABASE_URL)
+  );
+}
+
+export function getSupabaseSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.expires_at && Date.now() > parsed.expires_at * 1000) {
+      sessionStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveSession(session) {
+  try {
+    if (!session) {
+      sessionStorage.removeItem(SESSION_KEY);
+    } else {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function getHeaders(accessToken) {
+  const token = accessToken || getSupabaseSession()?.access_token || SUPABASE_ANON_KEY;
+  return {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+}
+
+export async function supabaseSignIn(email, password) {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Supabase is not configured.');
+  }
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email, password }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error_description || data.msg || 'Invalid email or password.');
+  }
+
+  const session = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    expires_at: data.expires_at || Math.floor(Date.now() / 1000) + (data.expires_in || 3600),
+    user: data.user,
+  };
+  saveSession(session);
+
+  let role = 'student';
+  try {
+    const profileRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(data.user.id)}&select=role,full_name`,
+      { headers: getHeaders(data.access_token) }
+    );
+    if (profileRes.ok) {
+      const rows = await profileRes.json();
+      if (rows?.[0]?.role) role = rows[0].role;
+    }
+  } catch {
+    // Fallback to metadata role if profile query is unavailable
+    role = data.user?.user_metadata?.role || 'student';
+  }
+
+  return { session, user: data.user, role };
+}
+
+export async function supabaseSignOut() {
+  const session = getSupabaseSession();
+  saveSession(null);
+  if (!isSupabaseConfigured() || !session?.access_token) return;
+  try {
+    await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: 'POST',
+      headers: getHeaders(session.access_token),
+    });
+  } catch {
+    // Best-effort signout
+  }
+}
+
+export async function supabaseSelect(table, query = 'select=*') {
+  if (!isSupabaseConfigured()) return null;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(table)}?${query}`, {
+    headers: getHeaders(),
+  });
+  if (!res.ok) {
+    throw new Error(`Supabase read failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function supabaseInsert(table, payload) {
+  if (!isSupabaseConfigured()) return null;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(table)}`, {
+    method: 'POST',
+    headers: {
+      ...getHeaders(),
+      Prefer: 'return=representation',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(`Supabase insert failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function supabaseUpdate(table, matchQuery, payload) {
+  if (!isSupabaseConfigured()) return null;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(table)}?${matchQuery}`, {
+    method: 'PATCH',
+    headers: {
+      ...getHeaders(),
+      Prefer: 'return=representation',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(`Supabase update failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function supabaseDelete(table, matchQuery) {
+  if (!isSupabaseConfigured()) return null;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(table)}?${matchQuery}`, {
+    method: 'DELETE',
+    headers: getHeaders(),
+  });
+  if (!res.ok) {
+    throw new Error(`Supabase delete failed (${res.status})`);
+  }
+  return true;
+}
