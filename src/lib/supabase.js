@@ -80,19 +80,21 @@ export async function supabaseSignIn(email, password) {
   };
   saveSession(session);
 
-  let role = 'student';
-  try {
-    const profileRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(data.user.id)}&select=role,full_name`,
-      { headers: getHeaders(data.access_token) }
-    );
-    if (profileRes.ok) {
-      const rows = await profileRes.json();
-      if (rows?.[0]?.role) role = rows[0].role;
+  let role = data.user?.app_metadata?.role || data.user?.user_metadata?.role || 'student';
+  const profileRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(data.user.id)}&select=role,full_name`,
+    { headers: getHeaders(data.access_token) }
+  );
+  if (profileRes.ok) {
+    const rows = await profileRes.json();
+    if (rows?.[0]?.role) {
+      role = rows[0].role;
+    } else {
+      throw new Error(`No profile row found for UID ${data.user.id} (${data.user.email}).`);
     }
-  } catch {
-    // Fallback to metadata role if profile query is unavailable
-    role = data.user?.user_metadata?.role || 'student';
+  } else {
+    const errText = await profileRes.text().catch(() => '');
+    throw new Error(`Profile lookup failed (${profileRes.status}): ${errText || 'Check RLS policies on profiles table.'}`);
   }
 
   return { session, user: data.user, role };
