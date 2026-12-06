@@ -22,30 +22,17 @@ function dataUrlToBlob(dataUrl) {
 }
 
 /**
- * Validates, optimizes to WebP, and uploads an image to Cloudflare R2
- * via a secure presigned/worker endpoint (never exposing R2 secret keys).
- * Falls back to optimized local WebP data URL when R2 endpoint is not configured.
+ * Uploads an already-optimized dataUrl directly to Cloudflare R2.
+ * Used both for immediate uploads and for replaying offline-queued photos.
  */
-export async function uploadImageToR2(file, { folder = 'students', maxDimension = 512, maxBytes = 100 * 1024 } = {}) {
-  if (!file || !ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
-    throw new Error('Only JPG, PNG, or WebP images are allowed.');
-  }
-  if (file.size > MAX_RAW_FILE_BYTES) {
-    throw new Error('Image file must be under 10 MB.');
-  }
-
-  const { dataUrl, sizeBytes, isWebP } = await optimizeImageToWebP(file, {
-    maxDimension,
-    maxBytes,
-  });
-
+export async function uploadDataUrlToR2(dataUrl, folder = 'students') {
   if (!isR2Configured()) {
-    return { url: dataUrl, sizeBytes, isWebP, storage: 'local' };
+    return { url: dataUrl, storage: 'local' };
   }
 
   const blob = dataUrlToBlob(dataUrl);
-  const ext = isWebP ? 'webp' : 'jpg';
-  const safeFolder = folder.replace(/[^a-z0-9_-]/gi, '');
+  const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : 'webp';
+  const safeFolder = String(folder || 'students').replace(/[^a-z0-9_-]/gi, '') || 'students';
   const formData = new FormData();
   formData.append('file', blob, `${safeFolder}-${Date.now()}.${ext}`);
   formData.append('folder', safeFolder);
@@ -71,5 +58,41 @@ export async function uploadImageToR2(file, { folder = 'students', maxDimension 
     throw new Error('Invalid URL returned from R2 upload endpoint.');
   }
 
-  return { url: result.url, sizeBytes, isWebP, storage: 'r2' };
+  return { url: result.url, storage: 'r2' };
+}
+
+/**
+ * Validates, optimizes to WebP, and uploads an image to Cloudflare R2
+ * via a secure presigned/worker endpoint (never exposing R2 secret keys).
+ * When offline (or on network failure), preserves the optimized WebP locally
+ * and marks `pendingUpload: true` so it auto-syncs to R2 when back online.
+ */
+export async function uploadImageToR2(file, { folder = 'students', maxDimension = 512, maxBytes = 100 * 1024 } = {}) {
+  if (!file || !ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+    throw new Error('Only JPG, PNG, or WebP images are allowed.');
+  }
+  if (file.size > MAX_RAW_FILE_BYTES) {
+    throw new Error('Image file must be under 10 MB.');
+  }
+
+  const { dataUrl, sizeBytes, isWebP } = await optimizeImageToWebP(file, {
+    maxDimension,
+    maxBytes,
+  });
+
+  if (!isR2Configured()) {
+    return { url: dataUrl, sizeBytes, isWebP, storage: 'local', pendingUpload: false };
+  }
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { url: dataUrl, sizeBytes, isWebP, storage: 'offline_pending', pendingUpload: true };
+  }
+
+  try {
+    const { url, storage } = await uploadDataUrlToR2(dataUrl, folder);
+    return { url, sizeBytes, isWebP, storage, pendingUpload: false };
+  } catch {
+    // Graceful offline fallback: keep optimized WebP locally and queue for sync
+    return { url: dataUrl, sizeBytes, isWebP, storage: 'offline_pending', pendingUpload: true };
+  }
 }

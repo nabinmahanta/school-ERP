@@ -56,8 +56,23 @@ import {
   CLASS_LEVELS
 } from './data/mockData.js';
 import { formatINR } from './utils/format.js';
-import { isSupabaseConfigured, supabaseSignIn, supabaseSignOut, supabaseSelect } from './lib/supabase.js';
-import { isR2Configured, uploadImageToR2 } from './lib/r2Storage.js';
+import {
+  isSupabaseConfigured,
+  supabaseSignIn,
+  supabaseSignOut,
+  supabaseSelect,
+  supabaseInsert,
+  supabaseUpdate,
+  supabaseDelete
+} from './lib/supabase.js';
+import { isR2Configured, uploadImageToR2, uploadDataUrlToR2 } from './lib/r2Storage.js';
+import {
+  saveOfflineCache,
+  loadOfflineCache,
+  getSyncQueue,
+  enqueueSyncTask,
+  flushSyncQueue
+} from './lib/offlineSync.js';
 import Marksheet, { KALogo } from './components/Marksheet.jsx';
 const StudentIdCard = lazy(() => import('./components/IdCard.jsx'));
 const BirthdayCard = lazy(() => import('./components/BirthdayCard.jsx'));
@@ -296,6 +311,10 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const offlineReadyRef = useRef(false);
 
   const [students, setStudents] = useState(INITIAL_STUDENTS);
   const [schoolProfile, setSchoolProfile] = useState(SCHOOL_PROFILE);
@@ -380,7 +399,109 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleStudentPhoto = async (e, setter) => {
+  const runAutoSync = async (silent = false) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    setIsSyncing(true);
+    try {
+      const { syncedCount, remainingCount } = await flushSyncQueue({
+        uploadDataUrlToR2,
+        onPhotoSynced: ({ localRefId, field, url }) => {
+          if (localRefId === 'school_profile' && field) {
+            setSchoolProfile((prev) => ({ ...prev, [field]: url }));
+          } else if (localRefId) {
+            setStudents((prev) => prev.map((s) => (s.id === localRefId ? { ...s, photo: url } : s)));
+          }
+        }
+      });
+      setPendingSyncCount(remainingCount);
+      if (syncedCount > 0 && !silent) {
+        showToast(`Back online! Synced ${syncedCount} offline change(s) to cloud.`);
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const queueOrSync = async (task) => {
+    if (typeof navigator !== 'undefined' && navigator.onLine && isSupabaseConfigured()) {
+      try {
+        if (task.type === 'supabase_insert') {
+          await supabaseInsert(task.table, task.payload);
+          return;
+        }
+        if (task.type === 'supabase_update') {
+          await supabaseUpdate(task.table, task.matchQuery, task.payload);
+          return;
+        }
+        if (task.type === 'supabase_delete') {
+          await supabaseDelete(task.table, task.matchQuery);
+          return;
+        }
+      } catch {
+        // Fall through to offline queue on transient network error
+      }
+    }
+    await enqueueSyncTask(task);
+    const q = await getSyncQueue();
+    setPendingSyncCount(q.length);
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const cached = await loadOfflineCache('erp_state');
+      if (mounted && cached) {
+        if (Array.isArray(cached.students) && cached.students.length) setStudents(cached.students);
+        if (Array.isArray(cached.feeTransactions)) setFeeTransactions(cached.feeTransactions);
+        if (Array.isArray(cached.attendanceList)) setAttendanceList(cached.attendanceList);
+        if (Array.isArray(cached.exams) && cached.exams.length) setExams(cached.exams);
+        if (Array.isArray(cached.marks)) setMarks(cached.marks);
+        if (Array.isArray(cached.expenses)) setExpenses(cached.expenses);
+        if (Array.isArray(cached.notices)) setNotices(cached.notices);
+        if (cached.schoolProfile) setSchoolProfile(cached.schoolProfile);
+      }
+      const q = await getSyncQueue();
+      if (mounted) {
+        setPendingSyncCount(q.length);
+        offlineReadyRef.current = true;
+        if (navigator.onLine && q.length > 0) {
+          runAutoSync(true);
+        }
+      }
+    })();
+
+    const onOnline = () => {
+      setIsOnline(true);
+      runAutoSync(false);
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+      showToast('Offline Mode: Changes are saved locally and will auto-sync when online.');
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      mounted = false;
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!offlineReadyRef.current) return;
+    saveOfflineCache('erp_state', {
+      students,
+      feeTransactions,
+      attendanceList,
+      exams,
+      marks,
+      expenses,
+      notices,
+      schoolProfile
+    });
+  }, [students, feeTransactions, attendanceList, exams, marks, expenses, notices, schoolProfile]);
+
+  const handleStudentPhoto = async (e, setter, studentIdRef = null) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!file) return;
@@ -390,15 +511,28 @@ export default function App() {
     }
 
     try {
-      const { url, sizeBytes, isWebP, storage } = await uploadImageToR2(file, {
+      const { url, sizeBytes, isWebP, storage, pendingUpload } = await uploadImageToR2(file, {
         folder: 'students',
         maxDimension: 512,
         maxBytes: 100 * 1024,
       });
       setter(url);
-      showToast(
-        `Photo ${storage === 'r2' ? 'uploaded to R2' : 'optimized'}: ${(sizeBytes / 1024).toFixed(0)} KB ${isWebP ? 'WebP' : 'JPEG'}`
-      );
+      if (pendingUpload) {
+        await enqueueSyncTask({
+          type: 'r2_upload',
+          dataUrl: url,
+          folder: 'students',
+          localRefId: studentIdRef || 'pending_student',
+          field: 'photo'
+        });
+        const q = await getSyncQueue();
+        setPendingSyncCount(q.length);
+        showToast(`Offline: Photo saved locally (${(sizeBytes / 1024).toFixed(0)} KB). Will upload to R2 when online.`);
+      } else {
+        showToast(
+          `Photo ${storage === 'r2' ? 'uploaded to R2' : 'optimized'}: ${(sizeBytes / 1024).toFixed(0)} KB ${isWebP ? 'WebP' : 'JPEG'}`
+        );
+      }
     } catch (err) {
       showToast(err?.message || 'Could not process the selected image.');
     }
@@ -418,15 +552,28 @@ export default function App() {
     }
 
     try {
-      const { url, sizeBytes, isWebP, storage } = await uploadImageToR2(file, {
+      const { url, sizeBytes, isWebP, storage, pendingUpload } = await uploadImageToR2(file, {
         folder: 'branding',
         maxDimension: field === 'logo_url' ? 512 : 900,
         maxBytes: 150 * 1024,
       });
       setSchoolProfile((prev) => ({ ...prev, [field]: url }));
-      showToast(
-        `${field === 'logo_url' ? 'School logo' : 'Signature'} ${storage === 'r2' ? 'uploaded to R2' : 'ready'}: ${(sizeBytes / 1024).toFixed(0)} KB ${isWebP ? 'WebP' : 'JPEG'}`
-      );
+      if (pendingUpload) {
+        await enqueueSyncTask({
+          type: 'r2_upload',
+          dataUrl: url,
+          folder: 'branding',
+          localRefId: 'school_profile',
+          field
+        });
+        const q = await getSyncQueue();
+        setPendingSyncCount(q.length);
+        showToast(`Offline: ${field === 'logo_url' ? 'School logo' : 'Signature'} saved locally. Will upload to R2 when online.`);
+      } else {
+        showToast(
+          `${field === 'logo_url' ? 'School logo' : 'Signature'} ${storage === 'r2' ? 'uploaded to R2' : 'ready'}: ${(sizeBytes / 1024).toFixed(0)} KB ${isWebP ? 'WebP' : 'JPEG'}`
+        );
+      }
     } catch (err) {
       showToast(err?.message || 'Could not process the selected image.');
     }
@@ -1490,18 +1637,44 @@ export default function App() {
           </div>
 
           {/* Right Header Glass Badges */}
-          <div className="flex items-center gap-3">
-            <div
-              className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-[11px] font-bold shadow-sm ${
-                supabaseEnabled
-                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
-                  : 'bg-amber-500/15 text-amber-300 border-amber-400/30'
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => isOnline && pendingSyncCount > 0 && runAutoSync(false)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-[11px] font-bold shadow-sm transition ${
+                !isOnline
+                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                  : isSyncing
+                    ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40'
+                    : pendingSyncCount > 0
+                      ? 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40 hover:bg-indigo-500/30 cursor-pointer'
+                      : 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
               }`}
-              title={supabaseEnabled ? 'Connected to Supabase Database & Auth' : 'Running in Local Demo Mode'}
+              title={!isOnline ? 'Offline: Changes saved locally' : pendingSyncCount > 0 ? 'Click to sync pending changes now' : 'All changes saved'}
             >
-              <span className={`w-2 h-2 rounded-full ${supabaseEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-              <span>{supabaseEnabled ? 'Supabase Live' : 'Local Demo'}</span>
-            </div>
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  !isOnline
+                    ? 'bg-amber-400'
+                    : isSyncing
+                      ? 'bg-cyan-400 animate-spin'
+                      : pendingSyncCount > 0
+                        ? 'bg-indigo-400 animate-pulse'
+                        : 'bg-emerald-400'
+                }`}
+              />
+              <span>
+                {!isOnline
+                  ? `Offline • Saved (${pendingSyncCount})`
+                  : isSyncing
+                    ? 'Syncing...'
+                    : pendingSyncCount > 0
+                      ? `Sync ${pendingSyncCount} Pending`
+                      : supabaseEnabled
+                        ? 'Online • Synced'
+                        : 'Local Saved'}
+              </span>
+            </button>
             <div className="hidden xl:flex items-center gap-2 px-3.5 py-1.5 rounded-2xl glass-panel-subtle border border-white/10 text-xs font-bold shadow-sm">
               <Calendar className="w-3.5 h-3.5 text-cyan-400" />
               <span>{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
@@ -4247,6 +4420,37 @@ export default function App() {
                 setStudents([newStu, ...students]);
                 setIsNewAdmissionModalOpen(false);
                 setAdmissionPhoto(null);
+                queueOrSync({
+                  type: 'supabase_insert',
+                  table: 'students',
+                  payload: {
+                    registration_id: newStu.registration_id,
+                    roll_no: newStu.roll_no,
+                    full_name: newStu.full_name,
+                    father_name: newStu.father_name,
+                    mother_name: newStu.mother_name,
+                    dob: newStu.dob || null,
+                    gender: newStu.gender,
+                    blood_group: newStu.blood_group,
+                    aadhar_no: newStu.aadhar_no,
+                    pen_number: newStu.pen_number,
+                    apaar_id: newStu.apaar_id,
+                    class_id: newStu.class_id,
+                    section: newStu.section,
+                    admission_date: newStu.admission_date || null,
+                    category: newStu.category,
+                    religion: newStu.religion,
+                    address: newStu.address,
+                    road_side_landmark: newStu.road_side_landmark,
+                    distance_from_school: newStu.distance_from_school,
+                    car_needed: newStu.car_needed || null,
+                    parent_qualification: newStu.parent_qualification,
+                    mobile_no: newStu.mobile_no,
+                    alternative_number: newStu.alternative_number,
+                    photo_url: newStu.photo,
+                    status: newStu.status
+                  }
+                });
                 showToast(`Admission Successful! Registration ID: ${newStu.registration_id}`);
               }}
               className="space-y-4 text-xs"
@@ -4750,7 +4954,7 @@ export default function App() {
                   <div className="flex items-center gap-2">
                     <label className="cursor-pointer px-3 py-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-xs font-bold hover:bg-indigo-500/30 transition flex items-center gap-1.5">
                       <Upload className="w-3.5 h-3.5" /> Upload Photo
-                      <input type="file" accept="image/*" className="hidden" onChange={(e) => handleStudentPhoto(e, setEditPhoto)} />
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => handleStudentPhoto(e, setEditPhoto, editingStudent.id)} />
                     </label>
                     {editPhoto && (
                       <button type="button" onClick={() => setEditPhoto(null)} className="text-xs font-bold text-rose-400 hover:underline">
@@ -4929,6 +5133,11 @@ export default function App() {
                       setProfileStudent(null);
                     }
                     setEditingStudent(null);
+                    queueOrSync({
+                      type: 'supabase_delete',
+                      table: 'students',
+                      matchQuery: `registration_id=eq.${encodeURIComponent(editingStudent.registration_id)}`
+                    });
                     showToast(`Student deleted: ${deletedName}`);
                   }}
                   className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shadow transition"
@@ -5034,6 +5243,18 @@ export default function App() {
                   setFeeTransactions([newTx, ...feeTransactions]);
                   setSelectedReceipt(newTx);
                   setPendingFeeTx(null);
+                  queueOrSync({
+                    type: 'supabase_insert',
+                    table: 'fee_transactions',
+                    payload: {
+                      receipt_no: newTx.receipt_no,
+                      fee_heads: newTx.fee_heads,
+                      month: newTx.month,
+                      amount_paid: newTx.amount_paid,
+                      payment_mode: newTx.payment_mode,
+                      date: newTx.date
+                    }
+                  });
                   showToast(`Consolidated Fee Collected! Receipt No: ${newTx.receipt_no}`);
                 }}
                 className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition"

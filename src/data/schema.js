@@ -236,4 +236,11 @@ CREATE POLICY "notices_auth_read" ON notices
 CREATE POLICY "notices_admin_write" ON notices
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
+
+-- ====================================================================
+-- TABLE PERMISSIONS FOR SUPABASE AUTHENTICATED USERS (GUARDED BY RLS)
+-- ====================================================================
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated;
 `;
