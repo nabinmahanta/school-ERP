@@ -1106,7 +1106,7 @@ export default function App() {
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
                   <label className="block text-[11px] uppercase font-bold tracking-wider text-slate-300 mb-1.5">
-                    {loginRole === 'teacher' ? 'Mobile Number (User ID)' : 'Username'}
+                    {loginRole === 'teacher' ? 'Mobile Number (User ID)' : supabaseEnabled ? 'Admin Email' : 'Username'}
                   </label>
                   <div className="relative">
                     {loginRole === 'teacher' ? (
@@ -1115,7 +1115,7 @@ export default function App() {
                       <User className="w-4 h-4 text-cyan-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     )}
                     <input
-                      type={loginRole === 'teacher' ? 'tel' : 'text'}
+                      type={loginRole === 'teacher' ? 'tel' : supabaseEnabled ? 'email' : 'text'}
                       autoComplete="username"
                       value={loginForm.username}
                       onChange={(e) => {
@@ -1125,7 +1125,9 @@ export default function App() {
                       placeholder={
                         loginRole === 'teacher'
                           ? 'Enter 10-digit mobile number (e.g. 9830112233)'
-                          : 'Enter admin username'
+                          : supabaseEnabled
+                            ? 'Enter Supabase admin email'
+                            : 'Enter admin username'
                       }
                       className="w-full pl-10 pr-4 py-3 rounded-xl glass-input text-sm font-semibold text-white placeholder:text-slate-500 focus:outline-none"
                     />
@@ -1179,27 +1181,49 @@ export default function App() {
                 </button>
               </form>
 
-              {/* Demo Credentials Box */}
-              <div className="mt-5 rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 text-xs text-slate-300 backdrop-blur-md">
-                <span className="font-black uppercase tracking-wider text-[10px] text-cyan-400 block mb-1">
-                  Demo {account.label} access
+              {/* Connection Status Pill */}
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
+                    supabaseEnabled
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
+                      : 'bg-amber-500/15 text-amber-300 border-amber-400/30'
+                  }`}
+                >
+                  <span className={`w-2 h-2 rounded-full ${supabaseEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+                  {supabaseEnabled ? 'Supabase Connected' : 'Local Demo Mode (Supabase not configured)'}
                 </span>
-                {loginRole === 'teacher' ? (
-                  <div className="flex items-center gap-2 flex-wrap text-slate-200">
-                    <span>Mobile:</span>
-                    <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-cyan-300">9830112233</span>
-                    <span>• DOB:</span>
-                    <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-cyan-300">15-01-1988</span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 flex-wrap text-slate-200">
-                    <span>User:</span>
-                    <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-cyan-300">admin</span>
-                    <span>• Password:</span>
-                    <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-cyan-300">admin123</span>
-                  </div>
+                {r2Enabled && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+                    <span className="w-2 h-2 rounded-full bg-cyan-400" />
+                    R2 Storage Active
+                  </span>
                 )}
               </div>
+
+              {/* Demo Credentials Box (Shown only in Local Demo Mode) */}
+              {!supabaseEnabled && (
+                <div className="mt-4 rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 text-xs text-slate-300 backdrop-blur-md">
+                  <span className="font-black uppercase tracking-wider text-[10px] text-cyan-400 block mb-1">
+                    Demo {account.label} access
+                  </span>
+                  {loginRole === 'teacher' ? (
+                    <div className="flex items-center gap-2 flex-wrap text-slate-200">
+                      <span>Mobile:</span>
+                      <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-cyan-300">9830112233</span>
+                      <span>• DOB:</span>
+                      <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-cyan-300">15-01-1988</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 flex-wrap text-slate-200">
+                      <span>User:</span>
+                      <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-cyan-300">admin</span>
+                      <span>• Password:</span>
+                      <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-black/50 border border-white/15 text-cyan-300">admin123</span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <p className="text-center text-[10px] text-slate-400 font-semibold mt-5">
                 Protected portal • Karchadanga Kalachand Academy
@@ -1467,6 +1491,17 @@ export default function App() {
 
           {/* Right Header Glass Badges */}
           <div className="flex items-center gap-3">
+            <div
+              className={`hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-[11px] font-bold shadow-sm ${
+                supabaseEnabled
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
+                  : 'bg-amber-500/15 text-amber-300 border-amber-400/30'
+              }`}
+              title={supabaseEnabled ? 'Connected to Supabase Database & Auth' : 'Running in Local Demo Mode'}
+            >
+              <span className={`w-2 h-2 rounded-full ${supabaseEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+              <span>{supabaseEnabled ? 'Supabase Live' : 'Local Demo'}</span>
+            </div>
             <div className="hidden xl:flex items-center gap-2 px-3.5 py-1.5 rounded-2xl glass-panel-subtle border border-white/10 text-xs font-bold shadow-sm">
               <Calendar className="w-3.5 h-3.5 text-cyan-400" />
               <span>{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</span>

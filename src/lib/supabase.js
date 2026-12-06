@@ -12,7 +12,9 @@ export function isSupabaseConfigured() {
   return Boolean(
     SUPABASE_URL &&
     SUPABASE_ANON_KEY &&
-    /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(SUPABASE_URL)
+    /^https:\/\/.+/i.test(SUPABASE_URL) &&
+    !SUPABASE_URL.includes('YOUR_PROJECT_ID') &&
+    !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY')
   );
 }
 
