@@ -134,128 +134,21 @@ export function KALogo() {
   );
 }
 
-const SUBJECT_ROWS = [
+const SUBJECT_DEFS = [
+  { subjectId: 'sub-ben', name: 'BENGALI', height: 'h-[27px]', defaultFull: 50 },
+  { subjectId: 'sub-eng', name: 'ENGLISH', height: 'h-[27px]', defaultFull: 50 },
+  { subjectId: 'sub-mat', name: 'MATHEMATICS', height: 'h-[27px]', defaultFull: 50 },
+  { subjectId: 'sub-evs', name: 'E.V.S', height: 'h-[27px]', defaultFull: 50 },
+  { subjectId: 'sub-gk', name: 'G.K.', height: 'h-[27px]', defaultFull: 50 },
+  { subjectId: 'sub-his', name: 'HISTORY', height: 'h-[26px]', defaultFull: 50 },
+  { subjectId: 'sub-geo', name: 'GEOGRAPHY', height: 'h-[26px]', defaultFull: 50 },
+  { subjectId: 'sub-sci', name: 'SCIENCE', height: 'h-[26px]', defaultFull: 50 },
+  { subjectId: 'sub-spk', name: 'SPOKEN ENGLISH', height: 'h-[27px]', defaultFull: 25 },
+  { subjectId: 'sub-rea', name: 'REASONING', height: 'h-[27px]', defaultFull: 25 },
+  { subjectId: 'sub-com', name: 'COMPUTER', height: 'h-[26px]', defaultFull: 50 },
+  { subjectId: 'sub-art', name: 'ART & CRAFTING', height: 'h-[27px]', defaultFull: 50 },
   {
-    name: 'BENGALI',
-    height: 'h-[27px]',
-    groups: [
-      ['50', '14', '2', '16', '50'],
-      ['50', '12', '3', '15', '49'],
-      ['50', '13', '3', '16', '49'],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'ENGLISH',
-    height: 'h-[27px]',
-    groups: [
-      ['50', '22', '2', '24', '50'],
-      ['50', '17', '4', '21', '50'],
-      ['50', '24', '4', '28', '50'],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'MATHEMATICS',
-    height: 'h-[27px]',
-    groups: [
-      ['50', '28', '3', '31', '50'],
-      ['50', '18', '3', '21', '46'],
-      ['50', '06', '3', '09', '49'],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'E.V.S',
-    height: 'h-[27px]',
-    groups: [
-      ['50', '06', '3', '09', '50'],
-      ['50', '07', '3', '10', '43.5'],
-      ['50', '09', '3', '12', '49'],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'G.K.',
-    height: 'h-[27px]',
-    groups: [
-      ['50', '31', '3', '34', '50'],
-      ['50', '16', '4', '20', '49'],
-      ['50', '17', '4', '21', '50'],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'HISTORY',
-    height: 'h-[26px]',
-    groups: [
-      ['', '', '', '', ''],
-      ['', '', '', '', ''],
-      ['', '', '', '', ''],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'GEOGRAPHY',
-    height: 'h-[26px]',
-    groups: [
-      ['', '', '', '', ''],
-      ['', '', '', '', ''],
-      ['', '', '', '', ''],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'SCIENCE',
-    height: 'h-[26px]',
-    groups: [
-      ['', '', '', '', ''],
-      ['', '', '', '', ''],
-      ['', '', '', '', ''],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'SPOKEN ENGLISH',
-    height: 'h-[27px]',
-    groups: [
-      ['25', '11', '4', '15', '25'],
-      ['25', '05', '3', '08', '23.5'],
-      ['25', '08', '3', '11', '25'],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'REASONING',
-    height: 'h-[27px]',
-    groups: [
-      ['25', '12', '3', '15', '25'],
-      ['25', '05', '3', '08', '24'],
-      ['25', '08', '3', '11', '25'],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'COMPUTER',
-    height: 'h-[26px]',
-    groups: [
-      ['', '', '', '', ''],
-      ['', '', '', '', ''],
-      ['', '', '', '', ''],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'ART & CRAFTING',
-    height: 'h-[27px]',
-    groups: [
-      ['50', '35', '2', '37', '49'],
-      ['50', '39', '5', '44', '50'],
-      ['50', '36', '5', '41', '48'],
-      ['', '', '', '', '']
-    ]
-  },
-  {
+    subjectId: 'sub-pe',
     name: (
       <>
         PHY. EDUCATION /<br />YOGA
@@ -263,14 +156,10 @@ const SUBJECT_ROWS = [
     ),
     height: 'h-[28px]',
     subjectClassName: 'subject-cell leading-tight',
-    groups: [
-      ['25', '20', '5', '25', '25'],
-      ['25', '19', '4', '23', '25'],
-      ['25', '18', '3', '21', '25'],
-      ['', '', '', '', '']
-    ]
+    defaultFull: 25
   },
   {
+    subjectId: 'sub-we',
     name: (
       <>
         WORK EDUCATION /<br />SCIENCE PROJECT
@@ -278,62 +167,53 @@ const SUBJECT_ROWS = [
     ),
     height: 'h-[28px]',
     subjectClassName: 'subject-cell leading-tight',
-    groups: [
-      ['25', '20', '3', '23', '25'],
-      ['25', '14', '3', '17', '24'],
-      ['25', '13', '2', '15', '25'],
-      ['', '', '', '', '']
-    ]
+    defaultFull: 25
   },
-  {
-    name: 'HINDI / SANSKRIT',
-    height: 'h-[26px]',
-    groups: [
-      ['', '', '', '', ''],
-      ['', '', '', '', ''],
-      ['', '', '', '', ''],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'HANDWRITING',
-    height: 'h-[28px]',
-    groups: [
-      [
-        '25',
-        '15',
-        '4',
-        '19',
-        <span key="handwriting-fraction">
-          23<span className="text-[11px] align-super">1</span>⁄<span className="text-[11px] align-sub">2</span>
-        </span>
-      ],
-      ['25', '12', '4', '16', '23'],
-      ['25', '14', '3', '17', '23'],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'TOTAL',
-    height: 'h-[28px]',
-    groups: [
-      ['425', '', '', '248', '421'],
-      ['425', '', '', '203', '403'],
-      ['425', '', '', '202', '409'],
-      ['', '', '', '', '']
-    ]
-  },
-  {
-    name: 'PERCENTAGE',
-    height: 'h-[28px]',
-    groups: [
-      ['100%', '', '', '58.35%', '99.05%'],
-      ['100%', '', '', '47.76%', '94.82%'],
-      ['100%', '', '', '47.52%', '96.23%'],
-      ['', '', '', '', '']
-    ]
-  }
+  { subjectId: 'sub-hin', name: 'HINDI / SANSKRIT', height: 'h-[26px]', defaultFull: 50 },
+  { subjectId: 'sub-hw', name: 'HANDWRITING', height: 'h-[28px]', defaultFull: 25 }
 ];
+
+const EXAM_SLOT_MATCHERS = [
+  /first\s*unit|1st\s*unit|unit[\s\-_]*1\b|unit[\s\-_]*i\b|1st\s*eval/i,
+  /first\s*sem|1st\s*sem|sem[\s\-_]*1\b|semester[\s\-_]*1\b|half[\s\-]*yearly|mid[\s\-]*term/i,
+  /2nd\s*unit|second\s*unit|final\s*unit|unit[\s\-_]*2\b|unit[\s\-_]*ii\b|3rd\s*unit|third\s*unit|2nd\s*eval/i,
+  /final\s*sem|2nd\s*sem|second\s*sem|sem[\s\-_]*2\b|semester[\s\-_]*2\b|annual|final\s*exam/i
+];
+
+function findExamForSlot(exams, classId, slotIndex) {
+  const matcher = EXAM_SLOT_MATCHERS[slotIndex];
+  if (!matcher || !Array.isArray(exams)) return null;
+  const matching = exams.filter((ex) => {
+    const title = String(ex?.exam_name || '');
+    const classMatches = ex?.class_id === classId || ex?.class_id === 'All Class' || !ex?.class_id;
+    return classMatches && matcher.test(title);
+  });
+  if (!matching.length) return null;
+  return matching.find((ex) => ex.class_id === classId) || matching[0];
+}
+
+function formatOrdinal(num) {
+  if (!num || num < 1) return '';
+  const mod100 = num % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${num}th`;
+  switch (num % 10) {
+    case 1: return `${num}st`;
+    case 2: return `${num}nd`;
+    case 3: return `${num}rd`;
+    default: return `${num}th`;
+  }
+}
+
+function getGradeInfo(pct) {
+  if (pct === null || pct === undefined || Number.isNaN(pct)) return { grade: '', remark: '' };
+  if (pct >= 90) return { grade: 'AA', remark: 'Outstanding' };
+  if (pct >= 80) return { grade: 'A+', remark: 'Excellent' };
+  if (pct >= 60) return { grade: 'A', remark: 'Very Good' };
+  if (pct >= 45) return { grade: 'B+', remark: 'Good' };
+  if (pct >= 35) return { grade: 'B', remark: 'Satisfactory' };
+  if (pct >= 25) return { grade: 'C', remark: 'Marginal' };
+  return { grade: 'D', remark: 'Disqualified' };
+}
 
 function getCellClassName(row, groupIndex, cellIndex) {
   if (row.name === 'TOTAL') {
@@ -359,11 +239,163 @@ function getCellClassName(row, groupIndex, cellIndex) {
   return 'handwritten';
 }
 
-function MarksheetPaper({ student, logoPreset, leftLogo, rightLogo, schoolLogo, signature, isEditable }) {
+function MarksheetPaper({
+  student,
+  students = [],
+  exams = [],
+  marks = [],
+  attendanceList = [],
+  logoPreset,
+  leftLogo,
+  rightLogo,
+  schoolLogo,
+  signature,
+  isEditable
+}) {
   const classLabel = String(student?.class_id || '').replace(/^Class\s+/i, '');
   const section = student?.section || '';
   const rollNo = student?.roll_no || '';
   const studentName = student?.full_name || '';
+
+  const classStudents = students.filter((s) => s.class_id === student?.class_id);
+  const classStudentIds = new Set(classStudents.map((s) => s.id));
+  const slotExams = [0, 1, 2, 3].map((slotIndex) => findExamForSlot(exams, student?.class_id, slotIndex));
+
+  const subjectRowsWithData = SUBJECT_DEFS.map((sub) => {
+    const groups = slotExams.map((exam) => {
+      if (!exam) return ['', '', '', '', ''];
+      const examSub = (exam.subjects || []).find((s) => s.id === sub.subjectId);
+      if (examSub && examSub.enabled === false) return ['', '', '', '', ''];
+
+      const fullMarks = Number(examSub?.fullMarks ?? sub.defaultFull ?? 0);
+      const studentMark = marks.find(
+        (m) => m.student_id === student?.id && m.exam_id === exam.id && m.subject_id === sub.subjectId
+      );
+
+      const classMarksForSub = marks.filter(
+        (m) => classStudentIds.has(m.student_id) && m.exam_id === exam.id && m.subject_id === sub.subjectId
+      );
+      const highestScore = classMarksForSub.length
+        ? Math.max(
+            ...classMarksForSub.map(
+              (m) => (Number(m.theory_marks_obtained) || 0) + (Number(m.practical_marks_obtained) || 0)
+            )
+          )
+        : null;
+
+      if (!studentMark) {
+        return [fullMarks ? String(fullMarks) : '', '', '', '', highestScore !== null ? String(highestScore) : ''];
+      }
+
+      const written = Number(studentMark.theory_marks_obtained) || 0;
+      const oral = Number(studentMark.practical_marks_obtained) || 0;
+      const total = written + oral;
+
+      return [
+        fullMarks ? String(fullMarks) : '',
+        String(written),
+        String(oral),
+        String(total),
+        highestScore !== null ? String(highestScore) : ''
+      ];
+    });
+    return { ...sub, groups };
+  });
+
+  const slotTotals = [0, 1, 2, 3].map((slotIdx) => {
+    let fullSum = 0;
+    let obtainedSum = 0;
+    let highestSum = 0;
+    let hasObtained = false;
+    let hasHighest = false;
+
+    subjectRowsWithData.forEach((row) => {
+      const g = row.groups[slotIdx];
+      const f = Number(g[0]);
+      if (g[0] !== '' && !Number.isNaN(f)) fullSum += f;
+      if (g[3] !== '') {
+        const o = Number(g[3]);
+        if (!Number.isNaN(o)) {
+          obtainedSum += o;
+          hasObtained = true;
+        }
+      }
+      if (g[4] !== '') {
+        const h = Number(g[4]);
+        if (!Number.isNaN(h)) {
+          highestSum += h;
+          hasHighest = true;
+        }
+      }
+    });
+
+    const pct = fullSum > 0 && hasObtained ? (obtainedSum / fullSum) * 100 : null;
+    const highestPct = fullSum > 0 && hasHighest ? (highestSum / fullSum) * 100 : null;
+    return {
+      fullSum,
+      obtainedSum,
+      highestSum,
+      hasObtained,
+      hasHighest,
+      pct,
+      highestPct
+    };
+  });
+
+  const slotPositions = slotExams.map((exam) => {
+    if (!exam) return '';
+    const totalsByStudent = classStudents
+      .map((s) => {
+        const stuMarks = marks.filter((m) => m.student_id === s.id && m.exam_id === exam.id);
+        if (!stuMarks.length) return null;
+        const total = stuMarks.reduce(
+          (acc, m) => acc + (Number(m.theory_marks_obtained) || 0) + (Number(m.practical_marks_obtained) || 0),
+          0
+        );
+        return { id: s.id, total };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.total - a.total);
+    const idx = totalsByStudent.findIndex((entry) => entry.id === student?.id);
+    return idx >= 0 ? formatOrdinal(idx + 1) : '';
+  });
+
+  const grandFull = slotTotals.reduce((acc, s) => acc + (s.hasObtained ? s.fullSum : 0), 0);
+  const grandObtained = slotTotals.reduce((acc, s) => acc + (s.hasObtained ? s.obtainedSum : 0), 0);
+  const grandPct = grandFull > 0 ? (grandObtained / grandFull) * 100 : null;
+  const grandGradeInfo = getGradeInfo(grandPct);
+
+  const studentAttendance = attendanceList.filter((a) => a.student_id === student?.id);
+  const totalWorkingDays = studentAttendance.length ? String(studentAttendance.length) : '';
+  const totalPresentDays = studentAttendance.length
+    ? String(studentAttendance.filter((a) => a.status === 'Present').length)
+    : '';
+
+  const computedRows = [
+    ...subjectRowsWithData,
+    {
+      name: 'TOTAL',
+      height: 'h-[28px]',
+      groups: slotTotals.map((s) => [
+        s.fullSum ? String(s.fullSum) : '',
+        '',
+        '',
+        s.hasObtained ? String(s.obtainedSum) : '',
+        s.hasHighest ? String(s.highestSum) : ''
+      ])
+    },
+    {
+      name: 'PERCENTAGE',
+      height: 'h-[28px]',
+      groups: slotTotals.map((s) => [
+        s.fullSum ? '100%' : '',
+        '',
+        '',
+        s.pct !== null ? `${s.pct.toFixed(2)}%` : '',
+        s.highestPct !== null ? `${s.highestPct.toFixed(2)}%` : ''
+      ])
+    }
+  ];
 
   const cell = (value, className = 'handwritten', extraProps = {}) => (
     <td
@@ -504,7 +536,7 @@ function MarksheetPaper({ student, logoPreset, leftLogo, rightLogo, schoolLogo, 
               </tr>
             </thead>
             <tbody className="bg-white/90">
-              {SUBJECT_ROWS.map((row, rowIndex) => (
+              {computedRows.map((row, rowIndex) => (
                 <tr
                   key={rowIndex}
                   className={`${row.height} ${row.name === 'TOTAL' || row.name === 'PERCENTAGE' ? 'print-fixed-row' : ''}`}
@@ -522,22 +554,18 @@ function MarksheetPaper({ student, logoPreset, leftLogo, rightLogo, schoolLogo, 
 
               <tr className="h-[34px] print-fixed-row">
                 <td className="subject-cell leading-tight text-[8px]">SING. &amp; REMARKS OF<br />CLASS TEACHER</td>
-                <td colSpan="5" className="px-2 relative" contentEditable={isEditable} suppressContentEditableWarning>
-                  <div className="flex items-center justify-end pr-2 handwritten">
-                    <span className="text-[16px]">B+ &nbsp;Good</span>
-                  </div>
-                </td>
-                <td colSpan="5" className="px-2 relative" contentEditable={isEditable} suppressContentEditableWarning>
-                  <div className="flex items-center justify-end pr-2 handwritten">
-                    <span className="text-[16px]">B+ &nbsp;Good</span>
-                  </div>
-                </td>
-                <td colSpan="5" className="px-2 relative" contentEditable={isEditable} suppressContentEditableWarning>
-                  <div className="flex items-center justify-end pr-2 handwritten">
-                    <span className="text-[16px]">B+ &nbsp;Good</span>
-                  </div>
-                </td>
-                <td colSpan="5" contentEditable={isEditable} suppressContentEditableWarning></td>
+                {[0, 1, 2, 3].map((slotIdx) => {
+                  const info = getGradeInfo(slotTotals[slotIdx]?.pct);
+                  return (
+                    <td key={slotIdx} colSpan="5" className="px-2 relative" contentEditable={isEditable} suppressContentEditableWarning>
+                      {info.grade ? (
+                        <div className="flex items-center justify-end pr-2 handwritten">
+                          <span className="text-[16px]">{info.grade} &nbsp;{info.remark}</span>
+                        </div>
+                      ) : null}
+                    </td>
+                  );
+                })}
               </tr>
 
               <tr className="h-[32px] print-fixed-row">
@@ -614,9 +642,9 @@ function MarksheetPaper({ student, logoPreset, leftLogo, rightLogo, schoolLogo, 
             </thead>
             <tbody>
               <tr className="h-[30px]">
-                {cell('', 'w-1/3 handwritten text-center text-[13px]')}
-                {cell('', 'w-1/3 handwritten text-center text-[13px]')}
-                {cell('', 'w-1/3 handwritten text-center text-[13px]')}
+                {cell(grandPct !== null ? `${grandPct.toFixed(1)}%` : '', 'w-1/3 handwritten text-center text-[13px]')}
+                {cell(grandGradeInfo.grade, 'w-1/3 handwritten text-center text-[13px]')}
+                {cell(slotPositions.find(Boolean) || '', 'w-1/3 handwritten text-center text-[13px]')}
               </tr>
             </tbody>
           </table>
@@ -630,11 +658,11 @@ function MarksheetPaper({ student, logoPreset, leftLogo, rightLogo, schoolLogo, 
             <tbody className="text-[7.5px] font-bold">
               <tr className="h-[26px]">
                 <td className="text-left uppercase leading-tight w-[65%]">WORKING DAYS</td>
-                {cell('', 'handwritten text-center text-[15px] w-[35%]')}
+                {cell(totalWorkingDays, 'handwritten text-center text-[15px] w-[35%]')}
               </tr>
               <tr className="h-[26px]">
                 <td className="text-left uppercase leading-tight w-[65%]">DAYS PRESENT</td>
-                {cell('', 'handwritten text-center text-[15px] w-[35%]')}
+                {cell(totalPresentDays, 'handwritten text-center text-[15px] w-[35%]')}
               </tr>
             </tbody>
           </table>
@@ -650,19 +678,19 @@ function MarksheetPaper({ student, logoPreset, leftLogo, rightLogo, schoolLogo, 
             <tbody className="text-[9px] font-semibold">
               <tr className="h-[25px]">
                 {cell('FIRST UNIT', 'text-left w-[58%]')}
-                {cell('53rd', 'handwritten text-center text-[15px]')}
+                {cell(slotPositions[0], 'handwritten text-center text-[15px]')}
               </tr>
               <tr className="h-[28px]">
                 {cell(<>FIRST<br />SEMESTER</>, 'text-left leading-tight')}
-                {cell('45th', 'handwritten text-center text-[15px]')}
+                {cell(slotPositions[1], 'handwritten text-center text-[15px]')}
               </tr>
               <tr className="h-[25px]">
                 {cell('FINAL UNIT', 'text-left')}
-                {cell('50th', 'handwritten text-center text-[15px]')}
+                {cell(slotPositions[2], 'handwritten text-center text-[15px]')}
               </tr>
               <tr className="h-[28px]">
                 {cell(<>FINAL<br />SEMESTER</>, 'text-left leading-tight')}
-                {cell('', 'handwritten text-center text-[15px]')}
+                {cell(slotPositions[3], 'handwritten text-center text-[15px]')}
               </tr>
             </tbody>
           </table>
@@ -689,6 +717,9 @@ function MarksheetPaper({ student, logoPreset, leftLogo, rightLogo, schoolLogo, 
 
 export default function Marksheet({
   students = [],
+  exams = [],
+  marks = [],
+  attendanceList = [],
   printMode = 'single',
   onPrintModeChange = () => {},
   selectedStudentId,
@@ -873,6 +904,10 @@ export default function Marksheet({
             <MarksheetPaper
               key={student.id}
               student={student}
+              students={students}
+              exams={exams}
+              marks={marks}
+              attendanceList={attendanceList}
               logoPreset={logoPreset}
               leftLogo={leftLogo}
               rightLogo={rightLogo}

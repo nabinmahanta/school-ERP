@@ -5,7 +5,7 @@
  * - Automatically flushes the queue when `online` event fires.
  */
 
-import { isSupabaseConfigured, supabaseInsert, supabaseUpdate, supabaseDelete } from './supabase.js';
+import { isSupabaseConfigured, supabaseInsert, supabaseUpsert, supabaseUpdate, supabaseDelete } from './supabase.js';
 
 const DB_NAME = 'edusphere_offline_db';
 const DB_VERSION = 1;
@@ -141,7 +141,7 @@ async function removeSyncTask(id) {
  * Flush all queued offline operations to R2 and Supabase when online.
  * Returns { syncedCount, remainingCount, uploadedPhotos }.
  */
-export async function flushSyncQueue({ uploadDataUrlToR2, onPhotoSynced } = {}) {
+export async function flushSyncQueue({ uploadDataUrlToR2, onPhotoSynced, resolveTaskPayload } = {}) {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     const queue = await getSyncQueue();
     return { syncedCount: 0, remainingCount: queue.length, uploadedPhotos: [] };
@@ -164,7 +164,13 @@ export async function flushSyncQueue({ uploadDataUrlToR2, onPhotoSynced } = {}) 
           syncedCount++;
         }
       } else if (task.type === 'supabase_insert' && isSupabaseConfigured()) {
-        await supabaseInsert(task.table, task.payload);
+        const payload = resolveTaskPayload ? await resolveTaskPayload(task) : task.payload;
+        await supabaseInsert(task.table, payload);
+        await removeSyncTask(task.id);
+        syncedCount++;
+      } else if (task.type === 'supabase_upsert' && isSupabaseConfigured()) {
+        const payload = resolveTaskPayload ? await resolveTaskPayload(task) : task.payload;
+        await supabaseUpsert(task.table, payload, task.onConflict);
         await removeSyncTask(task.id);
         syncedCount++;
       } else if (task.type === 'supabase_update' && isSupabaseConfigured()) {

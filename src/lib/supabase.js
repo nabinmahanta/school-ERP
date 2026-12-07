@@ -141,6 +141,23 @@ export async function supabaseInsert(table, payload) {
   return res.json();
 }
 
+export async function supabaseUpsert(table, payload, onConflict) {
+  if (!isSupabaseConfigured()) return null;
+  const query = onConflict ? `?on_conflict=${encodeURIComponent(onConflict)}` : '';
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(table)}${query}`, {
+    method: 'POST',
+    headers: {
+      ...getHeaders(),
+      Prefer: 'resolution=merge-duplicates,return=representation',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(`Supabase upsert failed (${res.status})`);
+  }
+  return res.json();
+}
+
 export async function supabaseUpdate(table, matchQuery, payload) {
   if (!isSupabaseConfigured()) return null;
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(table)}?${matchQuery}`, {

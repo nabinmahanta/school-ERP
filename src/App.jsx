@@ -58,10 +58,12 @@ import {
 import { formatINR } from './utils/format.js';
 import {
   isSupabaseConfigured,
+  getSupabaseSession,
   supabaseSignIn,
   supabaseSignOut,
   supabaseSelect,
   supabaseInsert,
+  supabaseUpsert,
   supabaseUpdate,
   supabaseDelete
 } from './lib/supabase.js';
@@ -156,58 +158,58 @@ function ExamSubjectsEditor({ subjects, onChange, classLabel }) {
   const selectedCount = subjects.filter((item) => item.enabled).length;
 
   return (
-    <div className="rounded-xl border border-slate-200 overflow-hidden">
-      <div className="flex items-center justify-between gap-2 bg-slate-50 px-3 py-2 border-b border-slate-200">
-        <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+    <div className="rounded-xl border border-slate-200 overflow-hidden bg-white text-slate-950">
+      <div className="flex items-center justify-between gap-2 bg-slate-100 px-3 py-2 border-b border-slate-200">
+        <span className="text-[10px] font-black uppercase tracking-wider text-slate-700">
           {classLabel ? `${classLabel} Subjects & Full Marks` : 'Class-wise Subjects & Full Marks'}
         </span>
         <span className="text-[10px] font-bold text-indigo-700">{selectedCount} selected</span>
       </div>
-      <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+      <div className="max-h-64 overflow-y-auto divide-y divide-slate-200 bg-white">
         {subjects.map((sub) => (
-          <div key={sub.id} className={`px-3 py-2 ${sub.enabled ? '' : 'opacity-50'}`}>
-            <label className="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+          <div key={sub.id} className={`px-3 py-2 ${sub.enabled ? 'bg-white' : 'bg-slate-50 opacity-65'}`}>
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-900 cursor-pointer">
               <input
                 type="checkbox"
                 checked={sub.enabled}
                 onChange={(e) => update(sub.id, { enabled: e.target.checked })}
                 className="accent-indigo-600"
               />
-              <span className="truncate">{sub.name}</span>
-              <span className="font-mono text-slate-400">({sub.code})</span>
+              <span className="truncate text-slate-900">{sub.name}</span>
+              <span className="font-mono text-slate-500">({sub.code})</span>
             </label>
             <div className="grid grid-cols-3 gap-2 mt-2">
               <label className="block">
-                <span className="text-[9px] uppercase font-bold text-slate-400">Full Marks</span>
+                <span className="text-[9px] uppercase font-bold text-slate-600">Full Marks</span>
                 <input
                   type="number"
                   min="0"
                   disabled={!sub.enabled}
                   value={sub.fullMarks}
                   onChange={(e) => update(sub.id, { fullMarks: toNumber(e.target.value) })}
-                  className="w-full mt-0.5 px-2 py-1 rounded-lg border border-slate-200 text-center font-mono text-xs bg-white disabled:bg-slate-50"
+                  className="w-full mt-0.5 px-2 py-1 rounded-lg border border-slate-300 text-center font-mono text-xs font-bold text-slate-950 bg-white disabled:bg-slate-100 disabled:text-slate-500"
                 />
               </label>
               <label className="block">
-                <span className="text-[9px] uppercase font-bold text-slate-400">Written</span>
+                <span className="text-[9px] uppercase font-bold text-slate-600">Written</span>
                 <input
                   type="number"
                   min="0"
                   disabled={!sub.enabled}
                   value={sub.writtenMarks}
                   onChange={(e) => update(sub.id, { writtenMarks: toNumber(e.target.value) })}
-                  className="w-full mt-0.5 px-2 py-1 rounded-lg border border-slate-200 text-center font-mono text-xs bg-white disabled:bg-slate-50"
+                  className="w-full mt-0.5 px-2 py-1 rounded-lg border border-slate-300 text-center font-mono text-xs font-bold text-slate-950 bg-white disabled:bg-slate-100 disabled:text-slate-500"
                 />
               </label>
               <label className="block">
-                <span className="text-[9px] uppercase font-bold text-slate-400">Oral</span>
+                <span className="text-[9px] uppercase font-bold text-slate-600">Oral</span>
                 <input
                   type="number"
                   min="0"
                   disabled={!sub.enabled}
                   value={sub.oralMarks}
                   onChange={(e) => update(sub.id, { oralMarks: toNumber(e.target.value) })}
-                  className="w-full mt-0.5 px-2 py-1 rounded-lg border border-slate-200 text-center font-mono text-xs bg-white disabled:bg-slate-50"
+                  className="w-full mt-0.5 px-2 py-1 rounded-lg border border-slate-300 text-center font-mono text-xs font-bold text-slate-950 bg-white disabled:bg-slate-100 disabled:text-slate-500"
                 />
               </label>
             </div>
@@ -399,12 +401,100 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  const ensureSupabaseStudentUuid = async (studentIdOrObj, studentSnapshot = null) => {
+    const rawId = typeof studentIdOrObj === 'object' ? studentIdOrObj?.id : studentIdOrObj;
+    if (rawId && UUID_RE.test(String(rawId))) return String(rawId);
+
+    const studentObj =
+      (typeof studentIdOrObj === 'object' && studentIdOrObj) ||
+      studentSnapshot ||
+      students.find((s) => s.id === rawId);
+    if (!studentObj) return rawId;
+
+    const regId = String(studentObj.registration_id || studentObj.id || '').trim();
+    if (regId) {
+      const existing = await supabaseSelect(
+        'students',
+        `select=id&registration_id=eq.${encodeURIComponent(regId)}&limit=1`
+      ).catch(() => null);
+      if (Array.isArray(existing) && existing[0]?.id) {
+        return existing[0].id;
+      }
+    }
+
+    const inserted = await supabaseInsert('students', {
+      full_name: studentObj.full_name || 'Student',
+      registration_id: regId || `REG-${Date.now()}`,
+      class_id: studentObj.class_id || 'Class 1',
+      section: studentObj.section || 'A',
+      roll_no: Number(studentObj.roll_no) || 1,
+      gender: studentObj.gender || 'Male',
+      dob: studentObj.dob || '2015-01-01',
+      father_name: studentObj.father_name || 'Guardian',
+      mother_name: studentObj.mother_name || 'Guardian',
+      mobile_no: studentObj.mobile_no || '9999999999',
+      status: studentObj.status || 'Active',
+      photo_url: studentObj.photo || studentObj.photo_url || null
+    });
+    return inserted?.[0]?.id || rawId;
+  };
+
+  const ensureSupabaseExamUuid = async (examIdOrObj, examSnapshot = null) => {
+    const rawId = typeof examIdOrObj === 'object' ? examIdOrObj?.id : examIdOrObj;
+    if (rawId && UUID_RE.test(String(rawId))) return String(rawId);
+
+    const examObj =
+      (typeof examIdOrObj === 'object' && examIdOrObj) ||
+      examSnapshot ||
+      exams.find((ex) => ex.id === rawId);
+    if (!examObj) return rawId;
+
+    const existing = await supabaseSelect(
+      'exams',
+      `select=id&exam_name=eq.${encodeURIComponent(examObj.exam_name)}&class_id=eq.${encodeURIComponent(examObj.class_id || 'All Class')}&limit=1`
+    ).catch(() => null);
+    if (Array.isArray(existing) && existing[0]?.id) {
+      return existing[0].id;
+    }
+
+    const inserted = await supabaseInsert('exams', {
+      exam_name: examObj.exam_name,
+      class_id: examObj.class_id || 'All Class',
+      session: examObj.session || '2026-27',
+      start_date: examObj.start_date || null,
+      end_date: examObj.end_date || null,
+      center_name: examObj.center_name || 'Main Academic Block - Hall A',
+      subjects: examObj.subjects || [],
+      routine: examObj.routine || []
+    });
+    return inserted?.[0]?.id || rawId;
+  };
+
+  const resolveTaskPayload = async (task) => {
+    if (!task?.payload || typeof task.payload !== 'object') return task?.payload;
+    const nextPayload = { ...task.payload };
+    if (
+      (task.table === 'fee_transactions' || task.table === 'marks' || task.table === 'attendance') &&
+      nextPayload.student_id &&
+      !UUID_RE.test(String(nextPayload.student_id))
+    ) {
+      nextPayload.student_id = await ensureSupabaseStudentUuid(nextPayload.student_id, task._studentSnapshot);
+    }
+    if (task.table === 'marks' && nextPayload.exam_id && !UUID_RE.test(String(nextPayload.exam_id))) {
+      nextPayload.exam_id = await ensureSupabaseExamUuid(nextPayload.exam_id, task._examSnapshot);
+    }
+    return nextPayload;
+  };
+
   const runAutoSync = async (silent = false) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     setIsSyncing(true);
     try {
       const { syncedCount, remainingCount } = await flushSyncQueue({
         uploadDataUrlToR2,
+        resolveTaskPayload,
         onPhotoSynced: ({ localRefId, field, url }) => {
           if (localRefId === 'school_profile' && field) {
             setSchoolProfile((prev) => ({ ...prev, [field]: url }));
@@ -417,6 +507,9 @@ export default function App() {
       if (syncedCount > 0 && !silent) {
         showToast(`Back online! Synced ${syncedCount} offline change(s) to cloud.`);
       }
+      if (isSupabaseConfigured() && getSupabaseSession()) {
+        await hydrateFromSupabase();
+      }
     } finally {
       setIsSyncing(false);
     }
@@ -425,12 +518,17 @@ export default function App() {
   const queueOrSync = async (task) => {
     if (typeof navigator !== 'undefined' && navigator.onLine && isSupabaseConfigured()) {
       try {
+        const resolvedPayload = await resolveTaskPayload(task);
         if (task.type === 'supabase_insert') {
-          await supabaseInsert(task.table, task.payload);
+          await supabaseInsert(task.table, resolvedPayload);
+          return;
+        }
+        if (task.type === 'supabase_upsert') {
+          await supabaseUpsert(task.table, resolvedPayload, task.onConflict);
           return;
         }
         if (task.type === 'supabase_update') {
-          await supabaseUpdate(task.table, task.matchQuery, task.payload);
+          await supabaseUpdate(task.table, task.matchQuery, resolvedPayload);
           return;
         }
         if (task.type === 'supabase_delete') {
@@ -465,7 +563,9 @@ export default function App() {
         setPendingSyncCount(q.length);
         offlineReadyRef.current = true;
         if (navigator.onLine && q.length > 0) {
-          runAutoSync(true);
+          await runAutoSync(true);
+        } else if (navigator.onLine && isSupabaseConfigured() && getSupabaseSession()) {
+          await hydrateFromSupabase();
         }
       }
     })();
@@ -888,6 +988,19 @@ export default function App() {
           mode: 'Barcode Scan'
         };
         setAttendanceList([newAtt, ...attendanceList]);
+        queueOrSync({
+          type: 'supabase_upsert',
+          table: 'attendance',
+          onConflict: 'student_id,date',
+          payload: {
+            student_id: found.id,
+            date: todayStr,
+            time: newAtt.time,
+            status: 'Present',
+            mode: 'Barcode'
+          },
+          _studentSnapshot: found
+        });
         showToast(`✅ Attendance Marked: ${found.full_name} (${found.registration_id})`);
         playScanAudio(true);
       } else {
@@ -980,16 +1093,25 @@ export default function App() {
   const hydrateFromSupabase = async () => {
     if (!supabaseEnabled) return;
     try {
-      const [dbStudents, dbExams, dbTxs, dbExpenses, dbNotices] = await Promise.all([
+      const [dbStudents, dbExams, dbTxs, dbMarks, dbAttendance, dbExpenses, dbNotices] = await Promise.all([
         supabaseSelect('students', 'select=*&order=created_at.desc').catch(() => null),
         supabaseSelect('exams', 'select=*&order=created_at.desc').catch(() => null),
         supabaseSelect('fee_transactions', 'select=*&order=created_at.desc').catch(() => null),
+        supabaseSelect('marks', 'select=*&order=created_at.desc').catch(() => null),
+        supabaseSelect('attendance', 'select=*&order=date.desc').catch(() => null),
         supabaseSelect('expenses', 'select=*&order=date.desc').catch(() => null),
         supabaseSelect('notices', 'select=*&order=created_at.desc').catch(() => null),
       ]);
-      if (Array.isArray(dbStudents) && dbStudents.length > 0) setStudents(dbStudents);
-      if (Array.isArray(dbExams) && dbExams.length > 0) setExams(dbExams);
+      if (Array.isArray(dbStudents) && dbStudents.length > 0) {
+        setStudents(dbStudents.map((s) => ({ ...s, photo: s.photo_url || s.photo || '' })));
+      }
+      if (Array.isArray(dbExams) && dbExams.length > 0) {
+        setExams(dbExams);
+        setSelectedExamId((prev) => (dbExams.some((ex) => ex.id === prev) ? prev : dbExams[0].id));
+      }
       if (Array.isArray(dbTxs) && dbTxs.length > 0) setFeeTransactions(dbTxs);
+      if (Array.isArray(dbMarks) && dbMarks.length > 0) setMarks(dbMarks);
+      if (Array.isArray(dbAttendance) && dbAttendance.length > 0) setAttendanceList(dbAttendance);
       if (Array.isArray(dbExpenses) && dbExpenses.length > 0) setExpenses(dbExpenses);
       if (Array.isArray(dbNotices) && dbNotices.length > 0) setNotices(dbNotices);
     } catch {
@@ -1409,19 +1531,39 @@ export default function App() {
     const existing = marks.find(
       m => m.student_id === targetStudentId && m.exam_id === selectedExamId && m.subject_id === sub.id
     );
+    const nextRecord = existing
+      ? { ...existing, [field]: value }
+      : {
+          id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          student_id: targetStudentId,
+          exam_id: selectedExamId,
+          subject_id: sub.id,
+          theory_marks_obtained: field === 'theory_marks_obtained' ? value : 0,
+          practical_marks_obtained: field === 'practical_marks_obtained' ? value : 0,
+          total_max_marks: sub.maxTotal
+        };
     if (existing) {
-      setMarks(marks.map(m => m.id === existing.id ? { ...m, [field]: value } : m));
+      setMarks(marks.map(m => m.id === existing.id ? nextRecord : m));
     } else {
-      setMarks([...marks, {
-        id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        student_id: targetStudentId,
-        exam_id: selectedExamId,
-        subject_id: sub.id,
-        theory_marks_obtained: field === 'theory_marks_obtained' ? value : 0,
-        practical_marks_obtained: field === 'practical_marks_obtained' ? value : 0,
-        total_max_marks: sub.maxTotal
-      }]);
+      setMarks([...marks, nextRecord]);
     }
+    const targetStudent = students.find((s) => s.id === targetStudentId) || null;
+    const targetExam = exams.find((ex) => ex.id === selectedExamId) || null;
+    queueOrSync({
+      type: 'supabase_upsert',
+      table: 'marks',
+      onConflict: 'student_id,exam_id,subject_id',
+      payload: {
+        student_id: nextRecord.student_id,
+        exam_id: nextRecord.exam_id,
+        subject_id: nextRecord.subject_id,
+        theory_marks_obtained: nextRecord.theory_marks_obtained,
+        practical_marks_obtained: nextRecord.practical_marks_obtained,
+        total_max_marks: nextRecord.total_max_marks || 50
+      },
+      _studentSnapshot: targetStudent,
+      _examSnapshot: targetExam
+    });
   };
 
   const activeExam = exams.find((exam) => exam.id === selectedExamId);
@@ -2733,6 +2875,20 @@ export default function App() {
                       routine: buildRoutine()
                     };
                     setExams([newEx, ...exams]);
+                    queueOrSync({
+                      type: 'supabase_insert',
+                      table: 'exams',
+                      payload: {
+                        exam_name: newEx.exam_name,
+                        class_id: newEx.class_id,
+                        session: newEx.session,
+                        start_date: newEx.start_date || null,
+                        end_date: newEx.end_date || null,
+                        center_name: newEx.center_name,
+                        subjects: newEx.subjects,
+                        routine: newEx.routine
+                      }
+                    });
                     showToast(`Created Exam: ${newEx.exam_name}`);
                     e.target.reset();
                     setCreateExamClass('All Class');
@@ -2806,6 +2962,20 @@ export default function App() {
                                   end_date: fd.get('end_date'),
                                   subjects: selectedSubjects
                                 } : item));
+                                if (UUID_RE.test(String(ex.id))) {
+                                  queueOrSync({
+                                    type: 'supabase_update',
+                                    table: 'exams',
+                                    matchQuery: `id=eq.${encodeURIComponent(ex.id)}`,
+                                    payload: {
+                                      exam_name: fd.get('exam_name'),
+                                      class_id: fd.get('class_id'),
+                                      start_date: fd.get('start_date') || null,
+                                      end_date: fd.get('end_date') || null,
+                                      subjects: selectedSubjects
+                                    }
+                                  });
+                                }
                                 setEditingExamId(null);
                                 setEditingExamSubjects(null);
                                 showToast(`Updated Exam: ${fd.get('exam_name')}`);
@@ -2866,6 +3036,13 @@ export default function App() {
                                   onClick={() => {
                                     if (!window.confirm(`Delete exam "${ex.exam_name}"?`)) return;
                                     setExams(exams.filter(item => item.id !== ex.id));
+                                    if (UUID_RE.test(String(ex.id))) {
+                                      queueOrSync({
+                                        type: 'supabase_delete',
+                                        table: 'exams',
+                                        matchQuery: `id=eq.${encodeURIComponent(ex.id)}`
+                                      });
+                                    }
                                     if (selectedExamId === ex.id) {
                                       const remaining = exams.filter(item => item.id !== ex.id);
                                       setSelectedExamId(remaining[0]?.id || '');
@@ -4283,6 +4460,9 @@ export default function App() {
           {activeView === 'marksheet' && (
             <Marksheet
               students={students}
+              exams={exams}
+              marks={marks}
+              attendanceList={attendanceList}
               printMode={printMode}
               onPrintModeChange={setPrintMode}
               selectedStudentId={selectedSingleStudentId}
@@ -5247,13 +5427,15 @@ export default function App() {
                     type: 'supabase_insert',
                     table: 'fee_transactions',
                     payload: {
+                      student_id: newTx.student_id,
                       receipt_no: newTx.receipt_no,
                       fee_heads: newTx.fee_heads,
                       month: newTx.month,
                       amount_paid: newTx.amount_paid,
                       payment_mode: newTx.payment_mode,
                       date: newTx.date
-                    }
+                    },
+                    _studentSnapshot: pendingFeeTx.student
                   });
                   showToast(`Consolidated Fee Collected! Receipt No: ${newTx.receipt_no}`);
                 }}
