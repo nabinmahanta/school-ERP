@@ -2627,6 +2627,83 @@ export default function App() {
                   })()}
                 </div>
               </div>
+
+              <div className="no-print glass-panel p-5 text-white">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-extrabold text-white text-sm">Recent Fee Transactions ({feeTransactions.length})</h3>
+                  <span className="text-[11px] text-slate-400">Click receipt to preview or delete incorrect entries</span>
+                </div>
+                {feeTransactions.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-4 text-center">No fee transactions recorded yet.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-white/10 text-[10px] uppercase text-slate-400">
+                          <th className="py-2 pr-3">Receipt No</th>
+                          <th className="py-2 pr-3">Student</th>
+                          <th className="py-2 pr-3">Months</th>
+                          <th className="py-2 pr-3">Mode</th>
+                          <th className="py-2 pr-3">Date</th>
+                          <th className="py-2 pr-3 text-right">Amount</th>
+                          <th className="py-2 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/10">
+                        {feeTransactions.map((tx) => {
+                          const stu = students.find((s) => s.id === tx.student_id);
+                          return (
+                            <tr key={tx.id} className="hover:bg-white/5 transition">
+                              <td className="py-2 pr-3 font-mono font-bold text-cyan-300">{tx.receipt_no}</td>
+                              <td className="py-2 pr-3 font-semibold text-white">
+                                {stu ? `${stu.full_name} (${stu.class_id})` : tx.student_id}
+                              </td>
+                              <td className="py-2 pr-3 text-slate-300">{tx.month}</td>
+                              <td className="py-2 pr-3 text-slate-300">{tx.payment_mode}</td>
+                              <td className="py-2 pr-3 font-mono text-slate-400">{tx.date}</td>
+                              <td className="py-2 pr-3 text-right font-mono font-bold text-emerald-300">
+                                {formatINR(tx.amount_paid)}
+                              </td>
+                              <td className="py-2 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedReceipt(tx)}
+                                    className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold transition"
+                                  >
+                                    View
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (!window.confirm(`Delete fee receipt "${tx.receipt_no}" (${formatINR(tx.amount_paid)})?`)) return;
+                                      const remaining = feeTransactions.filter((item) => item.id !== tx.id);
+                                      setFeeTransactions(remaining);
+                                      if (selectedReceipt?.id === tx.id) {
+                                        setSelectedReceipt(remaining[0] || null);
+                                      }
+                                      queueOrSync({
+                                        type: 'supabase_delete',
+                                        table: 'fee_transactions',
+                                        matchQuery: `receipt_no=eq.${encodeURIComponent(tx.receipt_no)}`
+                                      });
+                                      showToast(`Fee receipt deleted: ${tx.receipt_no}`);
+                                    }}
+                                    className="px-2 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white text-[11px] font-bold inline-flex items-center gap-1 transition"
+                                    title="Delete Fee Transaction"
+                                  >
+                                    <Trash2 className="w-3 h-3" /> Delete
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
