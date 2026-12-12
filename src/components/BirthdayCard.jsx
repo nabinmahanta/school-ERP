@@ -1,6 +1,7 @@
 import React from 'react';
 import { Cake, Sparkles, Phone, User, Calendar, Award, Heart, Gift } from 'lucide-react';
 import { KALogo } from './Marksheet.jsx';
+import { getCloudinaryPhotoUrl } from '../lib/cloudinaryStorage.js';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -105,7 +106,7 @@ export default function BirthdayCard({ person, schoolProfile, type = 'student' }
             <div className="w-24 h-24 sm:w-32 sm:h-32 print:w-36 print:h-36 rounded-3xl p-1.5 bg-gradient-to-tr from-amber-400 via-rose-400 to-indigo-500 shadow-md flex items-center justify-center overflow-hidden">
               {person.photo ? (
                 <img
-                  src={person.photo}
+                  src={getCloudinaryPhotoUrl(person.photo, { width: 400, height: 400 })}
                   alt={person.full_name}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover rounded-2xl"

@@ -185,3 +185,38 @@ export async function supabaseDelete(table, matchQuery) {
   }
   return true;
 }
+
+export async function createTeacherSupabaseAccount({ email, password, full_name, assigned_classes = [] }) {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Supabase is not configured.');
+  }
+  const session = getSupabaseSession();
+  if (!session?.access_token) {
+    throw new Error('Administrator must be signed in via Supabase Auth first.');
+  }
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/create-teacher`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify({ email, password, full_name, assigned_classes }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || `Edge Function failed (${res.status})`);
+  }
+  return data;
+}
+
+export async function fetchMyAssignedClasses() {
+  if (!isSupabaseConfigured()) return [];
+  const session = getSupabaseSession();
+  if (!session?.user?.id) return [];
+  const rows = await supabaseSelect(
+    'teacher_assignments',
+    `select=class_id&teacher_id=eq.${encodeURIComponent(session.user.id)}`
+  ).catch(() => null);
+  return Array.isArray(rows) ? rows.map((r) => r.class_id).filter(Boolean) : [];
+}

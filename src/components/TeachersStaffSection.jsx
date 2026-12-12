@@ -24,10 +24,13 @@ import {
   ShieldCheck,
   Building2,
   Sparkles,
-  Heart
+  Heart,
+  Upload
 } from 'lucide-react';
 import BarcodeGraphic from './BarcodeGraphic.jsx';
 import { formatBirthdayDate } from './BirthdayCard.jsx';
+import { isSupabaseConfigured, getSupabaseSession, createTeacherSupabaseAccount } from '../lib/supabase.js';
+import { uploadPassportPhoto } from '../lib/cloudinaryStorage.js';
 
 const DEFAULT_AVATARS = [
   'https://images.unsplash.com/photo-1544717305-2782549b5136?w=300&h=300&fit=crop',
@@ -47,7 +50,8 @@ export default function TeachersStaffSection({
   setBirthdayTargetType,
   setBirthdayMonth,
   showToast,
-  isTeacherRole = false
+  isTeacherRole = false,
+  classLevels = []
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('All'); // 'All' | 'Teaching' | 'Non-Teaching'
@@ -58,6 +62,8 @@ export default function TeachersStaffSection({
   const [editingTeacher, setEditingTeacher] = useState(null);
   const [profileTeacher, setProfileTeacher] = useState(null);
   const [modalPhoto, setModalPhoto] = useState(null);
+  const [assignedClasses, setAssignedClasses] = useState([]);
+  const [isSavingAuth, setIsSavingAuth] = useState(false);
 
   // Departments list extracted dynamically from teachers
   const departments = useMemo(() => {
@@ -137,22 +143,59 @@ export default function TeachersStaffSection({
   const handleOpenEdit = (teacher) => {
     setEditingTeacher(teacher);
     setModalPhoto(teacher.photo || null);
+    setAssignedClasses(Array.isArray(teacher.assigned_classes) ? teacher.assigned_classes : []);
   };
 
   // Open Add Modal
   const handleOpenAdd = () => {
     setEditingTeacher(null);
-    setModalPhoto(DEFAULT_AVATARS[Math.floor(Math.random() * DEFAULT_AVATARS.length)]);
+    setModalPhoto(null);
+    setAssignedClasses([]);
     setIsAddModalOpen(true);
   };
 
+  const toggleAssignedClass = (cls) => {
+    setAssignedClasses((prev) =>
+      prev.includes(cls) ? prev.filter((item) => item !== cls) : [...prev, cls]
+    );
+  };
+
+  const handleTeacherPhotoUpload = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file.');
+      return;
+    }
+    try {
+      const { url, sizeBytes, storage } = await uploadPassportPhoto(file, {
+        folder: 'edusphere/teachers',
+        maxDimension: 512
+      });
+      setModalPhoto(url);
+      const kb = Math.round((sizeBytes || 0) / 1024);
+      showToast(
+        storage === 'cloudinary'
+          ? `Passport photo uploaded to Cloudinary (${kb} KB).`
+          : storage === 'r2'
+            ? `Photo uploaded to R2 (${kb} KB).`
+            : `Passport photo ready (${kb} KB).`
+      );
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => setModalPhoto(reader.result);
+      reader.readAsDataURL(file);
+    }
+  };
+
   // Handle Save (Add / Update)
-  const handleSaveTeacher = (e) => {
+  const handleSaveTeacher = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const fullName = fd.get('full_name')?.trim();
     if (!fullName) {
-      showToast('⚠️ Please enter the full name.');
+      showToast('Please enter the full name.');
       return;
     }
 
@@ -161,6 +204,8 @@ export default function TeachersStaffSection({
       staffType === 'Non-Teaching'
         ? `STF-2027${String(teachers.length + 1).padStart(2, '0')}`
         : `TCH-2027${String(teachers.length + 1).padStart(2, '0')}`;
+    const email = fd.get('email')?.trim() || '';
+    const loginPassword = fd.get('login_password')?.trim() || '';
 
     const teacherData = {
       id: editingTeacher ? editingTeacher.id : `tch-${Date.now()}`,
@@ -174,7 +219,8 @@ export default function TeachersStaffSection({
       gender: fd.get('gender') || 'Male',
       blood_group: fd.get('blood_group') || 'B+',
       mobile_no: fd.get('mobile_no')?.trim() || '9830000000',
-      email: fd.get('email')?.trim() || '',
+      email,
+      assigned_classes: assignedClasses,
       guardian_name: fd.get('guardian_name')?.trim() || '',
       father_name: fd.get('guardian_name')?.trim() || '',
       address: fd.get('address')?.trim() || schoolProfile?.address || '',
@@ -184,12 +230,37 @@ export default function TeachersStaffSection({
 
     if (editingTeacher) {
       setTeachers((prev) => prev.map((t) => (t.id === editingTeacher.id ? teacherData : t)));
-      showToast(`Updated profile: ${teacherData.full_name}`);
       setEditingTeacher(null);
     } else {
       setTeachers((prev) => [teacherData, ...prev]);
-      showToast(`Added new staff member: ${teacherData.full_name} (${teacherData.employee_id})`);
       setIsAddModalOpen(false);
+    }
+
+    if (!isTeacherRole && email && isSupabaseConfigured() && getSupabaseSession()) {
+      if (!editingTeacher && loginPassword.length < 6) {
+        showToast(`Saved ${teacherData.full_name} locally. Enter a 6+ char password to also create Supabase login.`);
+        return;
+      }
+      setIsSavingAuth(true);
+      try {
+        await createTeacherSupabaseAccount({
+          email,
+          password: loginPassword,
+          full_name: fullName,
+          assigned_classes: assignedClasses
+        });
+        showToast(`Saved ${teacherData.full_name} & synced Supabase login + class assignments.`);
+      } catch (err) {
+        showToast(`Saved locally, but Supabase Edge Function failed: ${err?.message || 'Check create-teacher function'}`);
+      } finally {
+        setIsSavingAuth(false);
+      }
+    } else {
+      showToast(
+        editingTeacher
+          ? `Updated profile: ${teacherData.full_name}`
+          : `Added new staff member: ${teacherData.full_name} (${teacherData.employee_id})`
+      );
     }
   };
 
@@ -806,7 +877,7 @@ export default function TeachersStaffSection({
               
               {/* Photo & Avatar Chooser */}
               <div>
-                <label className="font-bold text-slate-700 block mb-1.5">Profile Photo</label>
+                <label className="font-bold text-slate-200 block mb-1.5">Profile Photo</label>
                 <div className="flex items-center gap-4">
                   <div className="w-16 h-16 rounded-2xl bg-slate-100 border-2 border-indigo-200 overflow-hidden flex items-center justify-center shrink-0">
                     {modalPhoto ? (
@@ -815,26 +886,25 @@ export default function TeachersStaffSection({
                       <Users className="w-7 h-7 text-slate-400" />
                     )}
                   </div>
-                  <div className="flex-1 space-y-1.5">
-                    <input
-                      type="url"
-                      value={modalPhoto || ''}
-                      onChange={(e) => setModalPhoto(e.target.value)}
-                      placeholder="Enter photo image URL..."
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
-                    />
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] text-slate-400 font-semibold">Presets:</span>
-                      {DEFAULT_AVATARS.slice(0, 4).map((url, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setModalPhoto(url)}
-                          className="w-6 h-6 rounded-lg overflow-hidden border border-slate-300 hover:scale-110 transition"
-                        >
-                          <img src={url} alt={`Preset ${idx}`} className="w-full h-full object-cover" />
-                        </button>
-                      ))}
+                  <div className="flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition shrink-0">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Upload Photo</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleTeacherPhotoUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      <input
+                        type="url"
+                        value={modalPhoto || ''}
+                        onChange={(e) => setModalPhoto(e.target.value)}
+                        placeholder="Or paste photo URL..."
+                        className="flex-1 min-w-[160px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-medium"
+                      />
                     </div>
                   </div>
                 </div>
@@ -843,21 +913,21 @@ export default function TeachersStaffSection({
               {/* Row 1: Full Name & Staff Category */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Full Name *</label>
+                  <label className="font-bold text-slate-200 block mb-1">Full Name *</label>
                   <input
                     name="full_name"
                     required
                     defaultValue={editingTeacher?.full_name || ''}
                     placeholder="e.g. Animesh Mukherjee"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-semibold focus:outline-none focus:border-indigo-500"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Staff Category *</label>
+                  <label className="font-bold text-slate-200 block mb-1">Staff Category *</label>
                   <select
                     name="staff_type"
                     defaultValue={editingTeacher?.staff_type || 'Teaching'}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold !bg-white !text-slate-950"
                   >
                     <option value="Teaching">Teaching Faculty (Teacher/HOD)</option>
                     <option value="Non-Teaching">Non-Teaching (Office, Accounts, Lab, Caretaker)</option>
@@ -868,23 +938,23 @@ export default function TeachersStaffSection({
               {/* Row 2: Designation & Subject/Department */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Designation *</label>
+                  <label className="font-bold text-slate-200 block mb-1">Designation *</label>
                   <input
                     name="designation"
                     required
                     defaultValue={editingTeacher?.designation || ''}
                     placeholder="e.g. Senior Teacher (Mathematics)"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-medium"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Department / Subject *</label>
+                  <label className="font-bold text-slate-200 block mb-1">Department / Subject *</label>
                   <input
                     name="subject"
                     required
                     defaultValue={editingTeacher?.subject || ''}
                     placeholder="e.g. Mathematics, Science, Accounts, Office"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-medium"
                   />
                 </div>
               </div>
@@ -892,23 +962,23 @@ export default function TeachersStaffSection({
               {/* Row 3: Employee ID & Highest Qualification */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">
+                  <label className="font-bold text-slate-200 block mb-1">
                     Employee ID (Optional, auto-generated if blank)
                   </label>
                   <input
                     name="employee_id"
                     defaultValue={editingTeacher?.employee_id || ''}
                     placeholder="e.g. TCH-202713 or STF-202706"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Academic Qualification</label>
+                  <label className="font-bold text-slate-200 block mb-1">Academic Qualification</label>
                   <input
                     name="qualification"
                     defaultValue={editingTeacher?.qualification || ''}
                     placeholder="e.g. M.Sc, B.Ed (Gold Medalist)"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-medium"
                   />
                 </div>
               </div>
@@ -916,32 +986,32 @@ export default function TeachersStaffSection({
               {/* Row 4: Mobile, Email & Guardian Name */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Mobile Number *</label>
+                  <label className="font-bold text-slate-200 block mb-1">Mobile Number *</label>
                   <input
                     name="mobile_no"
                     required
                     defaultValue={editingTeacher?.mobile_no || ''}
                     placeholder="10-digit mobile number"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono font-bold"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Email Address</label>
+                  <label className="font-bold text-slate-200 block mb-1">Email Address</label>
                   <input
                     type="email"
                     name="email"
                     defaultValue={editingTeacher?.email || ''}
                     placeholder="teacher@school.edu.in"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-medium"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Father / Guardian Name</label>
+                  <label className="font-bold text-slate-200 block mb-1">Father / Guardian Name</label>
                   <input
                     name="guardian_name"
                     defaultValue={editingTeacher?.guardian_name || editingTeacher?.father_name || ''}
                     placeholder="Guardian full name"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-medium"
                   />
                 </div>
               </div>
@@ -949,20 +1019,20 @@ export default function TeachersStaffSection({
               {/* Row 5: DOB, Gender & Blood Group */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Date of Birth</label>
+                  <label className="font-bold text-slate-200 block mb-1">Date of Birth</label>
                   <input
                     type="date"
                     name="dob"
                     defaultValue={editingTeacher?.dob || '1990-01-01'}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 text-xs font-medium"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Gender</label>
+                  <label className="font-bold text-slate-200 block mb-1">Gender</label>
                   <select
                     name="gender"
                     defaultValue={editingTeacher?.gender || 'Male'}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium !bg-white !text-slate-950"
                   >
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
@@ -970,11 +1040,11 @@ export default function TeachersStaffSection({
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Blood Group</label>
+                  <label className="font-bold text-slate-200 block mb-1">Blood Group</label>
                   <select
                     name="blood_group"
                     defaultValue={editingTeacher?.blood_group || 'B+'}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium !bg-white !text-slate-950"
                   >
                     <option value="A+">A+</option>
                     <option value="A-">A-</option>
@@ -991,24 +1061,71 @@ export default function TeachersStaffSection({
               {/* Row 6: Joining Date & Address */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Date of Joining</label>
+                  <label className="font-bold text-slate-200 block mb-1">Date of Joining</label>
                   <input
                     type="date"
                     name="joining_date"
                     defaultValue={editingTeacher?.joining_date || '2020-01-01'}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 text-xs font-medium"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="font-bold text-slate-700 block mb-1">Residential Address</label>
+                  <label className="font-bold text-slate-200 block mb-1">Residential Address</label>
                   <input
                     name="address"
                     defaultValue={editingTeacher?.address || 'Gazole, Malda, 732138'}
                     placeholder="Full residential address"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-medium"
                   />
                 </div>
               </div>
+
+              {/* Row 7: Supabase Login Password & Class Assignment (Admin Security) */}
+              {!isTeacherRole && (
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-slate-950">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                      Supabase Login &amp; Assigned Classes
+                    </span>
+                    <span className="text-[10px] text-slate-500">Enforced by Supabase RLS</span>
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">
+                      Login Password {editingTeacher ? '(leave blank to keep unchanged)' : '(min 6 chars, uses Email above)'}
+                    </label>
+                    <input
+                      type="password"
+                      name="login_password"
+                      minLength={6}
+                      placeholder={editingTeacher ? 'Optional: enter new password to reset' : 'Set teacher Supabase login password'}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white text-slate-950 placeholder:text-slate-400 font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1.5">Assign Classes (Marks entry restricted to these classes; attendance works for all students)</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['All Class', ...classLevels].map((cls) => {
+                        const checked = assignedClasses.includes(cls);
+                        return (
+                          <button
+                            key={cls}
+                            type="button"
+                            onClick={() => toggleAssignedClass(cls)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                              checked
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                            }`}
+                          >
+                            {checked ? '✓ ' : ''}{cls}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Modal Actions */}
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -1024,9 +1141,10 @@ export default function TeachersStaffSection({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-md transition"
+                  disabled={isSavingAuth}
+                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-black shadow-md transition"
                 >
-                  {editingTeacher ? 'Save Changes' : 'Register Staff Member'}
+                  {isSavingAuth ? 'Syncing...' : editingTeacher ? 'Save Changes' : 'Register Staff Member'}
                 </button>
               </div>
             </form>

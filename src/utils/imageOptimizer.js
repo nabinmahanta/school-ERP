@@ -80,6 +80,24 @@ export async function optimizeImageToWebP(file, options = {}) {
     dataUrl = canvas.toDataURL(mime, quality);
   }
 
+  // If still above maxBytes (e.g. 100 KB), downscale canvas dimensions until it fits
+  let currentWidth = width;
+  let currentHeight = height;
+  while (dataUrlSizeBytes(dataUrl) > maxBytes && currentWidth > 180 && currentHeight > 180) {
+    currentWidth = Math.max(180, Math.round(currentWidth * 0.8));
+    currentHeight = Math.max(180, Math.round(currentHeight * 0.8));
+    const smallCanvas = document.createElement('canvas');
+    smallCanvas.width = currentWidth;
+    smallCanvas.height = currentHeight;
+    const sctx = smallCanvas.getContext('2d');
+    sctx.imageSmoothingEnabled = true;
+    sctx.imageSmoothingQuality = 'high';
+    sctx.fillStyle = background;
+    sctx.fillRect(0, 0, currentWidth, currentHeight);
+    sctx.drawImage(img, 0, 0, currentWidth, currentHeight);
+    dataUrl = smallCanvas.toDataURL(mime, quality);
+  }
+
   return {
     dataUrl,
     mime,

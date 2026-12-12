@@ -7,6 +7,17 @@ html,
 body,
 #root {
   height: 100%;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 html {
@@ -19,7 +30,20 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent;
   background-color: #070b14;
-  color: #f8fafc;
+  color: #e6e4de;
+}
+
+/* Eye-friendly soft off-white text on dark screens (replaces harsh pure #ffffff glare) */
+@media screen {
+  .theme-v7-dark .text-white,
+  .modern-gradient-canvas .text-white,
+  .glass-panel .text-white,
+  .glass-header .text-white,
+  .glass-sidebar .text-white,
+  .glass-panel-elevated .text-white,
+  .glass-dark-card .text-white {
+    color: #e6e4de !important;
+  }
 }
 
 /* Modern VisionOS Gradient Glassmorphism (Replaces all flat white backgrounds) */
@@ -103,7 +127,7 @@ body {
   -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.6), inset 0 1px 1px 0 rgba(255, 255, 255, 0.15) !important;
-  color: #f8fafc !important;
+  color: #e6e4de !important;
 }
 
 /* =========================================================
@@ -117,7 +141,7 @@ select,
 .bg-glass-card,
 [class*="bg-glass-card"] {
   background-color: rgba(0, 240, 255, 0.3) !important;
-  color: #ffffff !important;
+  color: #e6e4de !important;
 }
 
 select:focus {

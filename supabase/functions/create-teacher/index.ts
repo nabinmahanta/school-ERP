@@ -1,0 +1,173 @@
+// Supabase Edge Function: create-teacher
+// Deploy with: supabase functions deploy create-teacher
+// Requires Supabase project secrets: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+
+    if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+      return new Response(
+        JSON.stringify({ error: 'Missing Supabase environment variables on Edge Function.' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const authHeader = req.headers.get('Authorization') || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      return new Response(
+        JSON.stringify({ error: 'Missing Authorization Bearer token.' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // 1. Verify caller identity using their JWT
+    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const {
+      data: { user: caller },
+      error: callerError,
+    } = await userClient.auth.getUser();
+
+    if (callerError || !caller) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid or expired session.' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // 2. Verify caller is super_admin via Service Role client
+    const adminClient = createClient(supabaseUrl, serviceRoleKey);
+    const { data: callerProfile, error: profileErr } = await adminClient
+      .from('profiles')
+      .select('role')
+      .eq('id', caller.id)
+      .single();
+
+    if (profileErr || callerProfile?.role !== 'super_admin') {
+      return new Response(
+        JSON.stringify({ error: 'Forbidden: Only super_admin can create teacher accounts or assign classes.' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // 3. Parse request body
+    const body = await req.json();
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '').trim();
+    const fullName = String(body.full_name || 'Faculty Member').trim();
+    const assignedClasses: string[] = Array.isArray(body.assigned_classes)
+      ? body.assigned_classes.map((c: unknown) => String(c).trim()).filter(Boolean)
+      : [];
+
+    if (!email) {
+      return new Response(
+        JSON.stringify({ error: 'Teacher login email is required.' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // 4. Create or find existing Auth user
+    let teacherUserId: string | null = null;
+    const { data: existingProfile } = await adminClient
+      .from('profiles')
+      .select('id')
+      .eq('email', email)
+      .maybeSingle();
+
+    if (existingProfile?.id) {
+      teacherUserId = existingProfile.id;
+      if (password && password.length >= 6) {
+        await adminClient.auth.admin.updateUserById(teacherUserId, {
+          password,
+          user_metadata: { full_name: fullName, role: 'teacher' },
+        });
+      }
+    } else {
+      if (!password || password.length < 6) {
+        return new Response(
+          JSON.stringify({ error: 'Password must be at least 6 characters for new teacher accounts.' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: fullName, role: 'teacher' },
+      });
+      if (createErr || !created?.user?.id) {
+        return new Response(
+          JSON.stringify({ error: createErr?.message || 'Failed to create Auth user.' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      teacherUserId = created.user.id;
+    }
+
+    // 5. Upsert profile as teacher
+    const { error: upsertErr } = await adminClient.from('profiles').upsert(
+      {
+        id: teacherUserId,
+        full_name: fullName,
+        email,
+        role: 'teacher',
+      },
+      { onConflict: 'id' }
+    );
+
+    if (upsertErr) {
+      return new Response(
+        JSON.stringify({ error: upsertErr.message }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // 6. Replace assigned classes in teacher_assignments
+    await adminClient.from('teacher_assignments').delete().eq('teacher_id', teacherUserId);
+    if (assignedClasses.length > 0) {
+      const rows = assignedClasses.map((class_id) => ({
+        teacher_id: teacherUserId,
+        class_id,
+        section: 'All',
+      }));
+      const { error: assignErr } = await adminClient.from('teacher_assignments').insert(rows);
+      if (assignErr) {
+        return new Response(
+          JSON.stringify({ error: assignErr.message }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        userId: teacherUserId,
+        email,
+        assigned_classes: assignedClasses,
+      }),
+      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  } catch (err) {
+    return new Response(
+      JSON.stringify({ error: err instanceof Error ? err.message : 'Unexpected server error' }),
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+  }
+});
