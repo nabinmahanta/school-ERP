@@ -1220,6 +1220,15 @@ export default function App() {
       if (Array.isArray(dbSettings) && dbSettings[0]) {
         setSchoolProfile((prev) => ({ ...prev, ...dbSettings[0] }));
       }
+      if (getSupabaseSession()) {
+        const assigned = await fetchMyAssignedClasses();
+        if (Array.isArray(assigned)) {
+          setTeacherAssignedClasses(assigned);
+          if (assigned.length > 0 && !assigned.includes('All Class')) {
+            setMarksEntryClass((prev) => (assigned.includes(prev) ? prev : assigned[0]));
+          }
+        }
+      }
     } catch {
       // Keep local state fallback if Supabase tables are empty or unreachable
     }
@@ -1662,6 +1671,15 @@ export default function App() {
 
   const updateMarkScore = (sub, field, rawValue, targetStudentId = marksEntryStudentId) => {
     if (!targetStudentId || !sub) return;
+    const targetStudent = students.find((s) => s.id === targetStudentId) || null;
+    if (
+      isTeacher &&
+      !teacherAssignedClasses.includes('All Class') &&
+      (!targetStudent || !teacherAssignedClasses.includes(targetStudent.class_id))
+    ) {
+      showToast('Access denied: You can only enter marks for your assigned class(es).');
+      return;
+    }
     const max = field === 'theory_marks_obtained' ? sub.maxTheory : sub.maxPractical;
     const value = Math.max(0, Math.min(Number(rawValue) || 0, max));
     const existing = marks.find(
@@ -1683,7 +1701,6 @@ export default function App() {
     } else {
       setMarks([...marks, nextRecord]);
     }
-    const targetStudent = students.find((s) => s.id === targetStudentId) || null;
     const targetExam = exams.find((ex) => ex.id === selectedExamId) || null;
     queueOrSync({
       type: 'supabase_upsert',
@@ -3348,8 +3365,27 @@ export default function App() {
           )}
 
           {activeView === 'marks-entry' && (() => {
+            const allowedMarksClasses =
+              isTeacher && !teacherAssignedClasses.includes('All Class')
+                ? teacherAssignedClasses
+                : CLASS_LEVELS;
+
+            if (isTeacher && allowedMarksClasses.length === 0) {
+              return (
+                <div className="glass-panel p-6 text-center text-white space-y-2">
+                  <h3 className="font-bold text-base">No Classes Assigned</h3>
+                  <p className="text-xs text-slate-300">
+                    You do not have any assigned classes for Marks Entry yet. Please ask your Administrator to assign your class(es) in Teachers &amp; Staff.
+                  </p>
+                </div>
+              );
+            }
+
+            const effectiveMarksClass = allowedMarksClasses.includes(marksEntryClass)
+              ? marksEntryClass
+              : allowedMarksClasses[0];
             const classStudents = students.filter(
-              s => s.class_id === marksEntryClass && (marksEntrySection === 'All' || s.section === marksEntrySection)
+              s => s.class_id === effectiveMarksClass && (marksEntrySection === 'All' || s.section === marksEntrySection)
             );
             const activeSubject = marksEntrySubjects.find(sub => sub.id === marksEntrySubjectId) || marksEntrySubjects[0];
             const handleMarksEnter = (e, col, rowIndex) => {
@@ -3410,7 +3446,7 @@ export default function App() {
                   <div>
                     <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Select Class</label>
                     <select
-                      value={marksEntryClass}
+                      value={effectiveMarksClass}
                       onChange={(e) => {
                         const cls = e.target.value;
                         setMarksEntryClass(cls);
@@ -3421,7 +3457,7 @@ export default function App() {
                       }}
                       className="px-3 py-2 rounded-xl border border-white/20 text-xs font-bold bg-[rgba(0,240,255,0.3)] text-white"
                     >
-                      {CLASS_LEVELS.map((cls) => (
+                      {allowedMarksClasses.map((cls) => (
                         <option key={cls} value={cls}>{cls}</option>
                       ))}
                     </select>
