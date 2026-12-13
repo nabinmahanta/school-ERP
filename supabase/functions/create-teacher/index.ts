@@ -4,15 +4,22 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const ALLOWED_ORIGINS = new Set([
-  'https://www.kkacademy.pages.dev',
-  'https://kkacademy.pages.dev',
-  'http://localhost:3000',
-]);
+function isAllowedOrigin(origin: string) {
+  if (!origin) return false;
+  if (
+    origin === 'https://www.kkacademy.pages.dev' ||
+    origin === 'https://kkacademy.pages.dev' ||
+    origin === 'http://localhost:3000' ||
+    origin === 'http://127.0.0.1:3000'
+  ) {
+    return true;
+  }
+  return /^https:\/\/[a-z0-9-]+\.kkacademy\.pages\.dev$/i.test(origin);
+}
 
 function getCorsHeaders(req: Request) {
   const origin = req.headers.get('Origin') || '';
-  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://www.kkacademy.pages.dev';
+  const allowOrigin = isAllowedOrigin(origin) ? origin : 'https://www.kkacademy.pages.dev';
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -26,7 +33,7 @@ Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
 
   if (req.method === 'OPTIONS') {
-    if (origin && !ALLOWED_ORIGINS.has(origin)) {
+    if (origin && !isAllowedOrigin(origin)) {
       return new Response('Forbidden origin', { status: 403, headers: corsHeaders });
     }
     return new Response('ok', { headers: corsHeaders });

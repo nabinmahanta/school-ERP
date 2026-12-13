@@ -270,7 +270,11 @@ export default function TeachersStaffSection({
       });
     }
 
-    if (!isTeacherRole && email && isSupabaseConfigured() && getSupabaseSession()) {
+    if (!isTeacherRole && email && isSupabaseConfigured()) {
+      if (!getSupabaseSession()?.access_token) {
+        showToast(`Saved ${teacherData.full_name} locally. Sign in as Supabase Admin to create their email login.`);
+        return;
+      }
       if (!editingTeacher && loginPassword.length < 6) {
         showToast(`Saved ${teacherData.full_name} locally. Enter a 6+ char password to also create Supabase login.`);
         return;
@@ -283,9 +287,11 @@ export default function TeachersStaffSection({
           full_name: fullName,
           assigned_classes: assignedClasses
         });
-        showToast(`Saved ${teacherData.full_name} & synced Supabase login + class assignments.`);
+        showToast(`Saved ${teacherData.full_name} & created Supabase login (${email}).`);
       } catch (err) {
-        showToast(`Saved locally, but Supabase Edge Function failed: ${err?.message || 'Check create-teacher function'}`);
+        const msg = err?.message || 'Check create-teacher Edge Function';
+        showToast(`Teacher saved, but login account failed: ${msg}`);
+        window.alert(`Teacher profile saved, but Supabase login account was NOT created:\n\n${msg}\n\nPlease make sure the "create-teacher" Edge Function is deployed in Supabase Dashboard.`);
       } finally {
         setIsSavingAuth(false);
       }
