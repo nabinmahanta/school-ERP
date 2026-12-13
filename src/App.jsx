@@ -2954,13 +2954,27 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/10">
-                      {students.map(stu => {
-                        const att = attendanceList.find(a => a.student_id === stu.id);
-                        const status = att ? att.status : 'Absent';
-                        return { stu, att, status };
-                      })
-                        .filter(item => item.status === 'Present' || item.status === 'Late')
-                        .map(({ stu, att, status }) => (
+                      {(() => {
+                        const todayStr = new Date().toISOString().split('T')[0];
+                        const todayRows = students
+                          .map(stu => {
+                            const att = attendanceList.find(a => a.student_id === stu.id && a.date === todayStr);
+                            const status = att ? att.status : 'Absent';
+                            return { stu, att, status };
+                          })
+                          .filter(item => item.status === 'Present' || item.status === 'Late');
+
+                        if (todayRows.length === 0) {
+                          return (
+                            <tr>
+                              <td colSpan={6} className="py-8 text-center text-xs text-slate-400">
+                                No students marked present today ({todayStr}). Scan a student ID or mark manually.
+                              </td>
+                            </tr>
+                          );
+                        }
+
+                        return todayRows.map(({ stu, att, status }) => (
                           <tr key={stu.id} className="hover:bg-white/5 transition">
                             <td className="py-3 px-4 font-mono text-xs font-bold text-cyan-400">{stu.registration_id}</td>
                             <td className="py-3 px-4">
@@ -3002,19 +3016,33 @@ export default function App() {
                                 <button
                                   key={stOption}
                                   onClick={() => {
-                                    const filtered = attendanceList.filter(a => a.student_id !== stu.id);
+                                    const filtered = attendanceList.filter(a => !(a.student_id === stu.id && a.date === todayStr));
                                     if (stOption !== 'Absent') {
+                                      const timeStr = new Date().toLocaleTimeString('en-IN');
                                       setAttendanceList([
                                         {
                                           id: `att-${Date.now()}`,
                                           student_id: stu.id,
-                                          date: new Date().toISOString().split('T')[0],
-                                          time: new Date().toLocaleTimeString('en-IN'),
+                                          date: todayStr,
+                                          time: timeStr,
                                           status: stOption,
                                           mode: 'Manual'
                                         },
                                         ...filtered
                                       ]);
+                                      queueOrSync({
+                                        type: 'supabase_upsert',
+                                        table: 'attendance',
+                                        onConflict: 'student_id,date',
+                                        payload: {
+                                          student_id: stu.id,
+                                          date: todayStr,
+                                          time: timeStr,
+                                          status: stOption,
+                                          mode: 'Manual'
+                                        },
+                                        _studentSnapshot: stu
+                                      });
                                     } else {
                                       setAttendanceList(filtered);
                                     }
@@ -3030,7 +3058,8 @@ export default function App() {
                               ))}
                             </td>
                           </tr>
-                        ))}
+                        ));
+                      })()}
                     </tbody>
                   </table>
                 </div>
