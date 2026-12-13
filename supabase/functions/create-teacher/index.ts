@@ -75,17 +75,34 @@ Deno.serve(async (req) => {
       );
     }
 
-    // 2. Verify caller is super_admin via Service Role client
+    // 2. Verify caller is super_admin via Service Role client (fallback to userClient if needed)
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
-    const { data: callerProfile, error: profileErr } = await adminClient
+    let { data: callerProfile, error: profileErr } = await adminClient
       .from('profiles')
       .select('role')
       .eq('id', caller.id)
-      .single();
+      .maybeSingle();
+
+    if (!callerProfile) {
+      const fallback = await userClient
+        .from('profiles')
+        .select('role')
+        .eq('id', caller.id)
+        .maybeSingle();
+      if (fallback.data) {
+        callerProfile = fallback.data;
+        profileErr = null;
+      } else if (!profileErr) {
+        profileErr = fallback.error;
+      }
+    }
 
     if (profileErr || callerProfile?.role !== 'super_admin') {
+      const reason = profileErr?.message
+        ? `Profile lookup error: ${profileErr.message}`
+        : `Account (${caller.email}) has role "${callerProfile?.role || 'none'}" instead of super_admin.`;
       return new Response(
-        JSON.stringify({ error: 'Forbidden: Only super_admin can create teacher accounts or assign classes.' }),
+        JSON.stringify({ error: `Forbidden: ${reason}` }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }

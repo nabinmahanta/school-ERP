@@ -367,8 +367,10 @@ CREATE POLICY "teachers_admin_write" ON teachers
 -- ====================================================================
 -- TABLE PERMISSIONS FOR SUPABASE AUTHENTICATED USERS (GUARDED BY RLS)
 -- ====================================================================
-GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT USAGE ON SCHEMA public TO authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
-GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.teacher_has_class(TEXT) TO authenticated;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
+GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.teacher_has_class(TEXT) TO authenticated, service_role;
 `;
