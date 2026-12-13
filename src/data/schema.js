@@ -233,48 +233,61 @@ AS $$
 $$;
 
 -- Teacher Assignments: super_admin manages all; teachers read own assignments
+DROP POLICY IF EXISTS "teacher_assignments_admin_all" ON teacher_assignments;
 CREATE POLICY "teacher_assignments_admin_all" ON teacher_assignments
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
+DROP POLICY IF EXISTS "teacher_assignments_self_read" ON teacher_assignments;
 CREATE POLICY "teacher_assignments_self_read" ON teacher_assignments
   FOR SELECT USING (teacher_id = auth.uid());
 
 -- Profiles: users read own profile; super_admin manages all
+DROP POLICY IF EXISTS "profiles_self_read" ON profiles;
 CREATE POLICY "profiles_self_read" ON profiles
   FOR SELECT USING (auth.uid() = id OR public.current_user_role() = 'super_admin');
+DROP POLICY IF EXISTS "profiles_admin_all" ON profiles;
 CREATE POLICY "profiles_admin_all" ON profiles
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
 
 -- Students: admin full access; teachers read; students/parents read own record
+DROP POLICY IF EXISTS "students_admin_all" ON students;
 CREATE POLICY "students_admin_all" ON students
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
+DROP POLICY IF EXISTS "students_staff_read" ON students;
 CREATE POLICY "students_staff_read" ON students
   FOR SELECT USING (public.current_user_role() IN ('super_admin', 'teacher') OR user_id = auth.uid());
 
 -- Admission Enquiries, Fees Structure, Fee Transactions, Expenses: super_admin only
+DROP POLICY IF EXISTS "enquiries_admin_all" ON admission_enquiries;
 CREATE POLICY "enquiries_admin_all" ON admission_enquiries
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
+DROP POLICY IF EXISTS "fees_structure_read" ON fees_structure;
 CREATE POLICY "fees_structure_read" ON fees_structure
   FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "fees_structure_admin_write" ON fees_structure;
 CREATE POLICY "fees_structure_admin_write" ON fees_structure
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
+DROP POLICY IF EXISTS "fee_tx_admin_all" ON fee_transactions;
 CREATE POLICY "fee_tx_admin_all" ON fee_transactions
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
+DROP POLICY IF EXISTS "expenses_admin_all" ON expenses;
 CREATE POLICY "expenses_admin_all" ON expenses
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
 
 -- Attendance: admin + all teachers can read/write attendance for all students
+DROP POLICY IF EXISTS "attendance_staff_all" ON attendance;
 CREATE POLICY "attendance_staff_all" ON attendance
   FOR ALL USING (public.current_user_role() IN ('super_admin', 'teacher'))
   WITH CHECK (public.current_user_role() IN ('super_admin', 'teacher'));
 
 -- Marks: admin full access; teachers only for assigned classes
+DROP POLICY IF EXISTS "marks_staff_all" ON marks;
 CREATE POLICY "marks_staff_all" ON marks
   FOR ALL USING (
     public.current_user_role() = 'super_admin'
@@ -291,24 +304,32 @@ CREATE POLICY "marks_staff_all" ON marks
     )
   );
 
--- Exams, Admit Cards, Notices: authenticated read; admin write
+-- Exams, Admit Cards, Notices, School Settings: authenticated read; admin write
+DROP POLICY IF EXISTS "exams_auth_read" ON exams;
 CREATE POLICY "exams_auth_read" ON exams
   FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "exams_admin_write" ON exams;
 CREATE POLICY "exams_admin_write" ON exams
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
+DROP POLICY IF EXISTS "admit_cards_auth_read" ON admit_cards;
 CREATE POLICY "admit_cards_auth_read" ON admit_cards
   FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "admit_cards_admin_write" ON admit_cards;
 CREATE POLICY "admit_cards_admin_write" ON admit_cards
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
+DROP POLICY IF EXISTS "notices_auth_read" ON notices;
 CREATE POLICY "notices_auth_read" ON notices
   FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "notices_admin_write" ON notices;
 CREATE POLICY "notices_admin_write" ON notices
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
+DROP POLICY IF EXISTS "school_settings_auth_read" ON school_settings;
 CREATE POLICY "school_settings_auth_read" ON school_settings
   FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "school_settings_admin_write" ON school_settings;
 CREATE POLICY "school_settings_admin_write" ON school_settings
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
