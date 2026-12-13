@@ -90,11 +90,10 @@ export async function supabaseSignIn(email, password) {
     if (rows?.[0]?.role) {
       role = rows[0].role;
     } else {
-      throw new Error(`No profile row found for UID ${data.user.id} (${data.user.email}).`);
+      throw new Error('Account profile not found. Please contact your school administrator.');
     }
   } else {
-    const errText = await profileRes.text().catch(() => '');
-    throw new Error(`Profile lookup failed (${profileRes.status}): ${errText || 'Check RLS policies on profiles table.'}`);
+    throw new Error('Unable to verify account permissions right now. Please try again.');
   }
 
   return { session, user: data.user, role };

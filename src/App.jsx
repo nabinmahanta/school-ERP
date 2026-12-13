@@ -97,7 +97,7 @@ import {
   ModernOperationalCards
 } from './components/ModernDashboardUI.jsx';
 
-const TEACHER_VIEWS = ['dashboard', 'students', 'attendance', 'marks-entry', 'id-cards', 'birthday-card'];
+const TEACHER_VIEWS = ['dashboard', 'students', 'attendance', 'marks-entry', 'id-cards', 'birthday-card', 'reports'];
 
 const SCHOOL_PROFILE = {
   school_name: 'Karchadanga Kalachand Academy',
@@ -299,6 +299,75 @@ function A5PageFitWrapper({ children, fitMode = 'fit' }) {
   );
 }
 
+function LegalPolicyModal({ mode, onClose, schoolProfile }) {
+  if (!mode) return null;
+  const schoolName = schoolProfile?.school_name || 'Karchadanga Kalachand Academy';
+  const contactEmail = schoolProfile?.email || 'administration@kkacademy.pages.dev';
+  const contactPhone = schoolProfile?.phone || 'Contact School Office';
+
+  return (
+    <div className="no-print fixed inset-0 z-[80] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div className="glass-panel-elevated max-w-2xl w-full p-6 sm:p-7 space-y-4 max-h-[85vh] overflow-y-auto text-slate-200 border border-white/20">
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+          <div>
+            <h3 className="text-base font-bold text-white">
+              {mode === 'privacy' ? 'Privacy Policy' : 'Terms of Service'}
+            </h3>
+            <p className="text-xs text-slate-400">{schoolName} • EduSphere ERP</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {mode === 'privacy' ? (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              <strong className="text-white">1. Data We Collect:</strong> Student and faculty records required for school administration, including names, class and roll details, guardian contact numbers, dates of birth, attendance logs, examination marks, fee receipts, and passport photographs.
+            </p>
+            <p>
+              <strong className="text-white">2. Purpose of Collection:</strong> Information is used strictly for academic record keeping, barcode attendance, fee collection receipts, admit cards, identity cards, and official progress reports.
+            </p>
+            <p>
+              <strong className="text-white">3. Retention &amp; Deletion:</strong> Records are retained during active enrollment and statutory school archival periods. Authorized school administrators can update or delete student, staff, and transaction records from the portal at any time.
+            </p>
+            <p>
+              <strong className="text-white">4. Contact:</strong> For privacy or data correction requests, contact {schoolName} ({contactEmail} • {contactPhone}).
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              <strong className="text-white">1. Authorized Use:</strong> Access to this portal is restricted to authorized administrators and faculty members of {schoolName}. Users must keep their login credentials confidential.
+            </p>
+            <p>
+              <strong className="text-white">2. Role-Based Responsibilities:</strong> Administrators manage admissions, fees, exams, and staff class assignments. Faculty members may record attendance and enter marks only for authorized classes.
+            </p>
+            <p>
+              <strong className="text-white">3. Data Accuracy:</strong> Users are responsible for verifying fee amounts, student details, and examination marks before printing official receipts, admit cards, or marksheets.
+            </p>
+          </div>
+        )}
+
+        <div className="pt-3 border-t border-white/10 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [currentView, setCurrentView] = useState('landing');
   const [activeView, setActiveView] = useState('dashboard');
@@ -312,6 +381,7 @@ export default function App() {
   const [showPassword, setShowPassword] = useState(false);
   const [loggedInTeacher, setLoggedInTeacher] = useState(INITIAL_TEACHERS[0]);
   const [teacherAssignedClasses, setTeacherAssignedClasses] = useState([]);
+  const [legalModal, setLegalModal] = useState(null); // null | 'privacy' | 'terms'
 
   useEffect(() => {
     if (userRole === 'teacher' && !TEACHER_VIEWS.includes(activeView)) {
@@ -1170,9 +1240,18 @@ export default function App() {
       const inputUser = loginForm.username.trim();
       const inputPass = loginForm.password.trim();
 
-      if (supabaseEnabled && inputUser.includes('@')) {
+      if (supabaseEnabled) {
+        if (!inputUser.includes('@') || !inputPass) {
+          setLoginError('Please enter your registered Teacher Email and Password.');
+          return;
+        }
         try {
           const { role } = await supabaseSignIn(inputUser, inputPass);
+          if (role !== 'teacher' && role !== 'super_admin') {
+            await supabaseSignOut();
+            setLoginError('Access denied: Teacher or Administrator account required.');
+            return;
+          }
           setLoginError('');
           setUserRole(role === 'super_admin' ? 'super_admin' : 'teacher');
           const matchedByEmail = teachers.find((t) => (t.email || '').toLowerCase() === inputUser.toLowerCase());
@@ -1392,16 +1471,16 @@ export default function App() {
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
                   <label className="block text-[11px] uppercase font-bold tracking-wider text-slate-300 mb-1.5">
-                    {loginRole === 'teacher' ? (supabaseEnabled ? 'Teacher Email or Mobile' : 'Mobile Number (User ID)') : supabaseEnabled ? 'Admin Email' : 'Username'}
+                    {loginRole === 'teacher' ? (supabaseEnabled ? 'Teacher Email' : 'Mobile Number (User ID)') : supabaseEnabled ? 'Admin Email' : 'Username'}
                   </label>
                   <div className="relative">
-                    {loginRole === 'teacher' ? (
+                    {loginRole === 'teacher' && !supabaseEnabled ? (
                       <Phone className="w-4 h-4 text-cyan-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     ) : (
                       <User className="w-4 h-4 text-cyan-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     )}
                     <input
-                      type={loginRole === 'teacher' ? 'text' : supabaseEnabled ? 'email' : 'text'}
+                      type={supabaseEnabled ? 'email' : 'text'}
                       autoComplete="username"
                       value={loginForm.username}
                       onChange={(e) => {
@@ -1410,7 +1489,9 @@ export default function App() {
                       }}
                       placeholder={
                         loginRole === 'teacher'
-                          ? 'Enter 10-digit mobile number (e.g. 9830112233)'
+                          ? supabaseEnabled
+                            ? 'Enter Supabase teacher email'
+                            : 'Enter 10-digit mobile number (e.g. 9830112233)'
                           : supabaseEnabled
                             ? 'Enter Supabase admin email'
                             : 'Enter admin username'
@@ -1422,7 +1503,7 @@ export default function App() {
 
                 <div>
                   <label className="block text-[11px] uppercase font-bold tracking-wider text-slate-300 mb-1.5">
-                    {loginRole === 'teacher' ? 'Password (Date of Birth)' : 'Password'}
+                    {loginRole === 'teacher' && !supabaseEnabled ? 'Password (Date of Birth)' : 'Password'}
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-cyan-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1435,7 +1516,7 @@ export default function App() {
                         setLoginError('');
                       }}
                       placeholder={
-                        loginRole === 'teacher'
+                        loginRole === 'teacher' && !supabaseEnabled
                           ? 'Enter Date of Birth (e.g. 15-01-1988 or 1988-01-15)'
                           : 'Enter your password'
                       }
@@ -1511,12 +1592,21 @@ export default function App() {
                 </div>
               )}
 
-              <p className="text-center text-[10px] text-slate-400 font-semibold mt-5">
-                Protected portal • Karchadanga Kalachand Academy
-              </p>
+              <div className="text-center text-[11px] text-slate-400 font-medium mt-5 space-x-2">
+                <span>Protected portal • Karchadanga Kalachand Academy</span>
+                <span>•</span>
+                <button type="button" onClick={() => setLegalModal('privacy')} className="underline hover:text-white transition">
+                  Privacy Policy
+                </button>
+                <span>•</span>
+                <button type="button" onClick={() => setLegalModal('terms')} className="underline hover:text-white transition">
+                  Terms
+                </button>
+              </div>
             </div>
           </div>
         </div>
+        <LegalPolicyModal mode={legalModal} onClose={() => setLegalModal(null)} schoolProfile={schoolProfile} />
       </div>
     );
   }
@@ -1729,13 +1819,22 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="p-4 border-t border-white/10">
+          <div className="p-4 border-t border-white/10 space-y-2">
             <button
               onClick={handleLogout}
               className="w-full py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 font-bold text-xs flex items-center justify-center gap-2 border border-white/10 backdrop-blur-md transition shadow-sm"
             >
               <span>← Sign Out</span>
             </button>
+            <div className="flex items-center justify-center gap-2 text-[10px] text-slate-400">
+              <button type="button" onClick={() => setLegalModal('privacy')} className="hover:text-white underline">
+                Privacy Policy
+              </button>
+              <span>•</span>
+              <button type="button" onClick={() => setLegalModal('terms')} className="hover:text-white underline">
+                Terms
+              </button>
+            </div>
           </div>
         </div>
       </aside>
@@ -5530,6 +5629,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <LegalPolicyModal mode={legalModal} onClose={() => setLegalModal(null)} schoolProfile={schoolProfile} />
     </div>
   );
 }

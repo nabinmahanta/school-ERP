@@ -1,5 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="16" fill="#1e1b4b"/>
-  <path d="M32 14 54 24 32 34 10 24Z" fill="#2dd4bf"/>
-  <path d="M20 30v10c0 6 5.4 10 12 10s12-4 12-10V30l-12 5.5Z" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 240">
+  <rect width="260" height="240" rx="44" fill="#ffffff" />
+  <g transform="translate(0, 8)">
+    <path d="M 42,175 A 94,94 0 1,1 218,175" fill="none" stroke="#0b131a" stroke-width="12" stroke-linecap="round" />
+    <g fill="#0b131a">
+      <polygon points="88,97 60,92 85,105" />
+      <polygon points="93,88 68,72 88,95" />
+      <polygon points="101,81 82,55 96,87" />
+      <polygon points="111,76 99,43 105,80" />
+      <polygon points="121,74 117,38 115,76" />
+      <polygon points="131,75 135,38 125,75" />
+      <polygon points="141,78 153,44 135,76" />
+      <polygon points="151,83 170,56 145,80" />
+      <polygon points="159,90 185,73 154,86" />
+      <polygon points="165,98 193,93 161,93" />
+    </g>
+    <path d="M 94,132 Q 76,120 75,103" fill="none" stroke="#f3bfa7" stroke-width="9" stroke-linecap="round" />
+    <circle cx="75" cy="101" r="5.5" fill="#f3bfa7" />
+    <path d="M 88,125 L 106,125 L 106,158 L 95,158 L 95,137 L 86,137 Z" fill="#bae6fd" />
+    <ellipse cx="109" cy="109" rx="17" ry="15" fill="#f3bfa7" />
+    <path d="M 93,103 C 91,92 108,88 120,90 C 123,89 125,86 125,86 C 126,94 122,101 112,101 L 94,101 Z" fill="#090d11" />
+    <ellipse cx="92" cy="108" rx="3.5" ry="6" fill="#090d11" />
+    <path d="M 166,132 Q 184,120 185,103" fill="none" stroke="#f3bfa7" stroke-width="9" stroke-linecap="round" />
+    <circle cx="185" cy="101" r="5.5" fill="#f3bfa7" />
+    <path d="M 172,125 L 154,125 L 154,158 L 165,158 L 165,137 L 174,137 Z" fill="#38bdf8" />
+    <ellipse cx="151" cy="109" rx="17" ry="15" fill="#f3bfa7" />
+    <path d="M 137,99 C 145,90 165,92 169,107 C 170,112 168,116 165,116 C 164,106 154,97 137,99 Z" fill="#090d11" />
+    <ellipse cx="175" cy="96" rx="5" ry="3.5" fill="#090d11" />
+    <polygon points="101,118 130,132 130,178 101,169" fill="#f59e0b" stroke="#1e293b" stroke-width="1.5" />
+    <polygon points="130,132 159,118 159,169 130,178" fill="#16f529" stroke="#1e293b" stroke-width="1.5" />
+    <line x1="130" y1="131" x2="130" y2="178" stroke="#090d11" stroke-width="2.5" />
+    <text x="115" y="162" font-family="Inter, sans-serif" font-size="34" font-weight="900" fill="#090d11" text-anchor="middle">K</text>
+    <text x="145" y="163" font-family="Inter, sans-serif" font-size="34" font-weight="900" fill="#090d11" text-anchor="middle">A</text>
+    <path d="M 22,191 C 75,162 115,176 142,180 C 175,184 205,182 228,173 C 205,190 175,193 136,186 C 95,178 58,174 22,191 Z" fill="#0b131a" />
+  </g>
 </svg>
