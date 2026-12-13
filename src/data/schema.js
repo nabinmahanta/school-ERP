@@ -157,6 +157,22 @@ CREATE TABLE IF NOT EXISTS teacher_assignments (
   UNIQUE (teacher_id, class_id, section)
 );
 
+-- 13. School Branding & Settings (Logo, Seal, Signature, Profile)
+CREATE TABLE IF NOT EXISTS school_settings (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  school_name TEXT,
+  affiliation_no TEXT,
+  dise_no TEXT,
+  address TEXT,
+  phone TEXT,
+  controller_name TEXT,
+  principal_name TEXT,
+  logo_url TEXT,
+  seal_url TEXT,
+  principal_signature_url TEXT,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ====================================================================
 -- PERFORMANCE INDEXES
 -- ====================================================================
@@ -182,6 +198,7 @@ ALTER TABLE marks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE expenses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE teacher_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE school_settings ENABLE ROW LEVEL SECURITY;
 
 -- Safe helper to read current user role without recursive RLS lookup
 CREATE OR REPLACE FUNCTION public.current_user_role()
@@ -288,6 +305,11 @@ CREATE POLICY "admit_cards_admin_write" ON admit_cards
 CREATE POLICY "notices_auth_read" ON notices
   FOR SELECT USING (auth.role() = 'authenticated');
 CREATE POLICY "notices_admin_write" ON notices
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+CREATE POLICY "school_settings_auth_read" ON school_settings
+  FOR SELECT USING (auth.role() = 'authenticated');
+CREATE POLICY "school_settings_admin_write" ON school_settings
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
 

@@ -81,9 +81,44 @@ export async function uploadDataUrlToCloudinary(dataUrl, folder = 'edusphere/stu
     throw new Error('No secure_url returned from Cloudinary.');
   }
 
-  // Default stored URL is face-detected 3:4 passport size
-  const passportUrl = getCloudinaryPhotoUrl(result.secure_url, { width: 360, height: 480 });
-  return { url: passportUrl, rawUrl: result.secure_url, storage: 'cloudinary' };
+  // Branding assets keep original aspect ratio; student/teacher photos use face-detected 3:4 passport crop
+  const storedUrl = safeFolder.includes('branding')
+    ? result.secure_url
+    : getCloudinaryPhotoUrl(result.secure_url, { width: 360, height: 480 });
+  return { url: storedUrl, rawUrl: result.secure_url, storage: 'cloudinary' };
+}
+
+export async function uploadBrandingAsset(file, { folder = 'edusphere/branding', maxDimension = 900 } = {}) {
+  if (!file || !ALLOWED_IMAGE_TYPES.has(file.type.toLowerCase())) {
+    throw new Error('Only JPG, PNG, or WebP images are allowed.');
+  }
+  if (file.size > MAX_RAW_FILE_BYTES) {
+    throw new Error('Image file must be under 10 MB.');
+  }
+
+  const { dataUrl, sizeBytes, isWebP } = await optimizeImageToWebP(file, {
+    maxDimension,
+    maxBytes: 150 * 1024,
+    minQuality: 0.45,
+  });
+
+  if (!isCloudinaryConfigured()) {
+    if (isR2Configured()) {
+      return uploadImageToR2(file, { folder, maxDimension, maxBytes: 150 * 1024 });
+    }
+    return { url: dataUrl, sizeBytes, isWebP, storage: 'local', pendingUpload: false };
+  }
+
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { url: dataUrl, sizeBytes, isWebP, storage: 'offline_pending', pendingUpload: true };
+  }
+
+  try {
+    const { url, storage } = await uploadDataUrlToCloudinary(dataUrl, folder);
+    return { url, sizeBytes, isWebP, storage, pendingUpload: false };
+  } catch {
+    return { url: dataUrl, sizeBytes, isWebP, storage: 'offline_pending', pendingUpload: true };
+  }
 }
 
 /**

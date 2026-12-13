@@ -72,6 +72,7 @@ import { isR2Configured, uploadImageToR2, uploadDataUrlToR2 } from './lib/r2Stor
 import {
   isCloudinaryConfigured,
   uploadPassportPhoto,
+  uploadBrandingAsset,
   uploadDataUrlToCloudinary,
   getCloudinaryPhotoUrl
 } from './lib/cloudinaryStorage.js';
@@ -729,26 +730,44 @@ export default function App() {
     }
 
     try {
-      const { url, sizeBytes, isWebP, storage, pendingUpload } = await uploadImageToR2(file, {
-        folder: 'branding',
+      const { url, sizeBytes, isWebP, storage, pendingUpload } = await uploadBrandingAsset(file, {
+        folder: 'edusphere/branding',
         maxDimension: field === 'logo_url' ? 512 : 900,
-        maxBytes: 150 * 1024,
       });
-      setSchoolProfile((prev) => ({ ...prev, [field]: url }));
+      const updatedProfile = { ...schoolProfile, [field]: url };
+      setSchoolProfile(updatedProfile);
+      queueOrSync({
+        type: 'supabase_upsert',
+        table: 'school_settings',
+        onConflict: 'id',
+        payload: {
+          id: 'default',
+          school_name: updatedProfile.school_name,
+          affiliation_no: updatedProfile.affiliation_no,
+          dise_no: updatedProfile.dise_no,
+          address: updatedProfile.address,
+          phone: updatedProfile.phone,
+          controller_name: updatedProfile.controller_name,
+          principal_name: updatedProfile.principal_name,
+          logo_url: updatedProfile.logo_url || null,
+          seal_url: updatedProfile.seal_url || null,
+          principal_signature_url: updatedProfile.principal_signature_url || null,
+        }
+      });
       if (pendingUpload) {
         await enqueueSyncTask({
           type: 'r2_upload',
           dataUrl: url,
-          folder: 'branding',
+          folder: 'edusphere/branding',
           localRefId: 'school_profile',
           field
         });
         const q = await getSyncQueue();
         setPendingSyncCount(q.length);
-        showToast(`Offline: ${field === 'logo_url' ? 'School logo' : 'Signature'} saved locally. Will upload to R2 when online.`);
+        showToast(`Offline: ${field === 'logo_url' ? 'School logo' : field === 'seal_url' ? 'School seal' : 'Signature'} saved locally. Will upload when online.`);
       } else {
         showToast(
-          `${field === 'logo_url' ? 'School logo' : 'Signature'} ${storage === 'r2' ? 'uploaded to R2' : 'ready'}: ${(sizeBytes / 1024).toFixed(0)} KB ${isWebP ? 'WebP' : 'JPEG'}`
+          `${field === 'logo_url' ? 'School logo' : field === 'seal_url' ? 'School seal' : 'Signature'} ${storage === 'cloudinary' ? 'uploaded to Cloudinary' : storage === 'r2' ? 'uploaded to R2' : 'ready'}: ${(sizeBytes / 1024).toFixed(0)} KB ${isWebP ? 'WebP' : 'JPEG'}`
         );
       }
     } catch (err) {
@@ -1170,7 +1189,7 @@ export default function App() {
   const hydrateFromSupabase = async () => {
     if (!supabaseEnabled) return;
     try {
-      const [dbStudents, dbExams, dbTxs, dbMarks, dbAttendance, dbExpenses, dbNotices] = await Promise.all([
+      const [dbStudents, dbExams, dbTxs, dbMarks, dbAttendance, dbExpenses, dbNotices, dbSettings] = await Promise.all([
         supabaseSelect('students', 'select=*&order=created_at.desc').catch(() => null),
         supabaseSelect('exams', 'select=*&order=created_at.desc').catch(() => null),
         supabaseSelect('fee_transactions', 'select=*&order=created_at.desc').catch(() => null),
@@ -1178,6 +1197,7 @@ export default function App() {
         supabaseSelect('attendance', 'select=*&order=date.desc').catch(() => null),
         supabaseSelect('expenses', 'select=*&order=date.desc').catch(() => null),
         supabaseSelect('notices', 'select=*&order=created_at.desc').catch(() => null),
+        supabaseSelect('school_settings', 'select=*&id=eq.default&limit=1').catch(() => null),
       ]);
       if (Array.isArray(dbStudents) && dbStudents.length > 0) {
         setStudents(dbStudents.map((s) => ({ ...s, photo: s.photo_url || s.photo || '' })));
@@ -1191,6 +1211,9 @@ export default function App() {
       if (Array.isArray(dbAttendance) && dbAttendance.length > 0) setAttendanceList(dbAttendance);
       if (Array.isArray(dbExpenses) && dbExpenses.length > 0) setExpenses(dbExpenses);
       if (Array.isArray(dbNotices) && dbNotices.length > 0) setNotices(dbNotices);
+      if (Array.isArray(dbSettings) && dbSettings[0]) {
+        setSchoolProfile((prev) => ({ ...prev, ...dbSettings[0] }));
+      }
     } catch {
       // Keep local state fallback if Supabase tables are empty or unreachable
     }
@@ -2925,9 +2948,6 @@ export default function App() {
                       Scan / Submit
                     </button>
                   </form>
-                  <p className="text-[10px] text-slate-400 mt-2">
-                    ⚡ <strong>Hardware USB Scanner</strong>: Simply aim your scanner at the student ID card barcode and press the trigger. Scans are logged instantly with audio confirmation.
-                  </p>
                 </div>
               </div>
 
