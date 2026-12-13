@@ -173,6 +173,28 @@ CREATE TABLE IF NOT EXISTS school_settings (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 14. Teachers & Staff Directory
+CREATE TABLE IF NOT EXISTS teachers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  employee_id TEXT UNIQUE NOT NULL,
+  full_name TEXT NOT NULL,
+  designation TEXT,
+  subject TEXT,
+  staff_type TEXT DEFAULT 'Teaching',
+  qualification TEXT,
+  dob DATE,
+  gender TEXT,
+  blood_group TEXT,
+  mobile_no TEXT,
+  email TEXT,
+  assigned_classes JSONB DEFAULT '[]'::jsonb,
+  guardian_name TEXT,
+  address TEXT,
+  joining_date DATE,
+  photo_url TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ====================================================================
 -- PERFORMANCE INDEXES
 -- ====================================================================
@@ -199,6 +221,7 @@ ALTER TABLE expenses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE teacher_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE school_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE teachers ENABLE ROW LEVEL SECURITY;
 
 -- Safe helper to read current user role without recursive RLS lookup
 CREATE OR REPLACE FUNCTION public.current_user_role()
@@ -331,6 +354,13 @@ CREATE POLICY "school_settings_auth_read" ON school_settings
   FOR SELECT USING (auth.role() = 'authenticated');
 DROP POLICY IF EXISTS "school_settings_admin_write" ON school_settings;
 CREATE POLICY "school_settings_admin_write" ON school_settings
+  FOR ALL USING (public.current_user_role() = 'super_admin')
+  WITH CHECK (public.current_user_role() = 'super_admin');
+DROP POLICY IF EXISTS "teachers_auth_read" ON teachers;
+CREATE POLICY "teachers_auth_read" ON teachers
+  FOR SELECT USING (auth.role() = 'authenticated');
+DROP POLICY IF EXISTS "teachers_admin_write" ON teachers;
+CREATE POLICY "teachers_admin_write" ON teachers
   FOR ALL USING (public.current_user_role() = 'super_admin')
   WITH CHECK (public.current_user_role() = 'super_admin');
 

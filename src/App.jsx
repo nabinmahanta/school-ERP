@@ -629,6 +629,7 @@ export default function App() {
       const cached = await loadOfflineCache('erp_state');
       if (mounted && cached) {
         if (Array.isArray(cached.students) && cached.students.length) setStudents(cached.students);
+        if (Array.isArray(cached.teachers) && cached.teachers.length) setTeachers(cached.teachers);
         if (Array.isArray(cached.feeTransactions)) setFeeTransactions(cached.feeTransactions);
         if (Array.isArray(cached.attendanceList)) setAttendanceList(cached.attendanceList);
         if (Array.isArray(cached.exams) && cached.exams.length) setExams(cached.exams);
@@ -670,6 +671,7 @@ export default function App() {
     if (!offlineReadyRef.current) return;
     saveOfflineCache('erp_state', {
       students,
+      teachers,
       feeTransactions,
       attendanceList,
       exams,
@@ -678,7 +680,7 @@ export default function App() {
       notices,
       schoolProfile
     });
-  }, [students, feeTransactions, attendanceList, exams, marks, expenses, notices, schoolProfile]);
+  }, [students, teachers, feeTransactions, attendanceList, exams, marks, expenses, notices, schoolProfile]);
 
   const handleStudentPhoto = async (e, setter, studentIdRef = null) => {
     const file = e.target.files && e.target.files[0];
@@ -1189,8 +1191,9 @@ export default function App() {
   const hydrateFromSupabase = async () => {
     if (!supabaseEnabled) return;
     try {
-      const [dbStudents, dbExams, dbTxs, dbMarks, dbAttendance, dbExpenses, dbNotices, dbSettings] = await Promise.all([
+      const [dbStudents, dbTeachers, dbExams, dbTxs, dbMarks, dbAttendance, dbExpenses, dbNotices, dbSettings] = await Promise.all([
         supabaseSelect('students', 'select=*&order=created_at.desc').catch(() => null),
+        supabaseSelect('teachers', 'select=*&order=created_at.desc').catch(() => null),
         supabaseSelect('exams', 'select=*&order=created_at.desc').catch(() => null),
         supabaseSelect('fee_transactions', 'select=*&order=created_at.desc').catch(() => null),
         supabaseSelect('marks', 'select=*&order=created_at.desc').catch(() => null),
@@ -1201,6 +1204,9 @@ export default function App() {
       ]);
       if (Array.isArray(dbStudents) && dbStudents.length > 0) {
         setStudents(dbStudents.map((s) => ({ ...s, photo: s.photo_url || s.photo || '' })));
+      }
+      if (Array.isArray(dbTeachers) && dbTeachers.length > 0) {
+        setTeachers(dbTeachers.map((t) => ({ ...t, photo: t.photo_url || t.photo || '' })));
       }
       if (Array.isArray(dbExams) && dbExams.length > 0) {
         setExams(dbExams);
@@ -2308,6 +2314,7 @@ export default function App() {
               showToast={showToast}
               isTeacherRole={isTeacher}
               classLevels={CLASS_LEVELS}
+              queueOrSync={queueOrSync}
             />
           )}
 

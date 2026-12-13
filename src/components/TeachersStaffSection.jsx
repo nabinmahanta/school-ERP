@@ -51,7 +51,8 @@ export default function TeachersStaffSection({
   setBirthdayMonth,
   showToast,
   isTeacherRole = false,
-  classLevels = []
+  classLevels = [],
+  queueOrSync = null
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('All'); // 'All' | 'Teaching' | 'Non-Teaching'
@@ -135,6 +136,13 @@ export default function TeachersStaffSection({
     }
     if (window.confirm(`Are you sure you want to remove ${teacher.full_name} (${teacher.employee_id}) from the directory?`)) {
       setTeachers((prev) => prev.filter((t) => t.id !== teacher.id));
+      if (queueOrSync && teacher.employee_id) {
+        queueOrSync({
+          type: 'supabase_delete',
+          table: 'teachers',
+          matchQuery: `employee_id=eq.${encodeURIComponent(teacher.employee_id)}`
+        });
+      }
       showToast(`Removed ${teacher.full_name} from staff directory.`);
     }
   };
@@ -234,6 +242,32 @@ export default function TeachersStaffSection({
     } else {
       setTeachers((prev) => [teacherData, ...prev]);
       setIsAddModalOpen(false);
+    }
+
+    if (queueOrSync) {
+      queueOrSync({
+        type: 'supabase_upsert',
+        table: 'teachers',
+        onConflict: 'employee_id',
+        payload: {
+          employee_id: teacherData.employee_id,
+          full_name: teacherData.full_name,
+          designation: teacherData.designation,
+          subject: teacherData.subject,
+          staff_type: teacherData.staff_type,
+          qualification: teacherData.qualification,
+          dob: teacherData.dob || null,
+          gender: teacherData.gender,
+          blood_group: teacherData.blood_group,
+          mobile_no: teacherData.mobile_no,
+          email: teacherData.email || null,
+          assigned_classes: teacherData.assigned_classes || [],
+          guardian_name: teacherData.guardian_name || null,
+          address: teacherData.address || null,
+          joining_date: teacherData.joining_date || null,
+          photo_url: teacherData.photo || null
+        }
+      });
     }
 
     if (!isTeacherRole && email && isSupabaseConfigured() && getSupabaseSession()) {
