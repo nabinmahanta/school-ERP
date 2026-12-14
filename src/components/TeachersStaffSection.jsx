@@ -30,7 +30,7 @@ import {
 import BarcodeGraphic from './BarcodeGraphic.jsx';
 import { formatBirthdayDate } from './BirthdayCard.jsx';
 import { isSupabaseConfigured, getSupabaseSession, createTeacherSupabaseAccount } from '../lib/supabase.js';
-import { uploadPassportPhoto } from '../lib/cloudinaryStorage.js';
+import { uploadTeacherPhoto, applyOffWhiteBackgroundAndUpload } from '../utils/storageService.js';
 
 const DEFAULT_AVATARS = [
   'https://images.unsplash.com/photo-1544717305-2782549b5136?w=300&h=300&fit=crop',
@@ -65,6 +65,7 @@ export default function TeachersStaffSection({
   const [modalPhoto, setModalPhoto] = useState(null);
   const [assignedClasses, setAssignedClasses] = useState([]);
   const [isSavingAuth, setIsSavingAuth] = useState(false);
+  const [isRemovingTeacherBg, setIsRemovingTeacherBg] = useState(false);
 
   // Departments list extracted dynamically from teachers
   const departments = useMemo(() => {
@@ -177,10 +178,7 @@ export default function TeachersStaffSection({
       return;
     }
     try {
-      const { url, sizeBytes, storage } = await uploadPassportPhoto(file, {
-        folder: 'edusphere/teachers',
-        maxDimension: 512
-      });
+      const { url, sizeBytes, storage } = await uploadTeacherPhoto(file);
       setModalPhoto(url);
       const kb = Math.round((sizeBytes || 0) / 1024);
       showToast(
@@ -194,6 +192,20 @@ export default function TeachersStaffSection({
       const reader = new FileReader();
       reader.onload = () => setModalPhoto(reader.result);
       reader.readAsDataURL(file);
+    }
+  };
+
+  const handleTeacherOffWhiteBg = async () => {
+    if (!modalPhoto || isRemovingTeacherBg) return;
+    setIsRemovingTeacherBg(true);
+    try {
+      const { url, sizeBytes } = await applyOffWhiteBackgroundAndUpload(modalPhoto, 'edusphere/teachers');
+      setModalPhoto(url);
+      showToast(`Off-white background applied (${Math.round((sizeBytes || 0) / 1024)} KB).`);
+    } catch (err) {
+      showToast(err?.message || 'Could not remove background.');
+    } finally {
+      setIsRemovingTeacherBg(false);
     }
   };
 
@@ -943,8 +955,18 @@ export default function TeachersStaffSection({
                         value={modalPhoto || ''}
                         onChange={(e) => setModalPhoto(e.target.value)}
                         placeholder="Or paste photo URL..."
-                        className="flex-1 min-w-[160px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-medium"
+                        className="flex-1 min-w-[140px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-medium"
                       />
+                      {modalPhoto && (
+                        <button
+                          type="button"
+                          disabled={isRemovingTeacherBg}
+                          onClick={handleTeacherOffWhiteBg}
+                          className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 disabled:opacity-60 text-slate-900 text-xs font-bold transition shrink-0"
+                        >
+                          {isRemovingTeacherBg ? 'Removing BG...' : 'Off-White BG'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

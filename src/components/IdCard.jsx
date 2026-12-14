@@ -1,7 +1,7 @@
 import React from 'react';
 import BarcodeGraphic from './BarcodeGraphic.jsx';
 import { KALogo } from './Marksheet.jsx';
-import { getCloudinaryPhotoUrl } from '../lib/cloudinaryStorage.js';
+import { getStudentPhotoUrl } from '../utils/storageService.js';
 
 const SESSION = '2027-28';
 
@@ -253,7 +253,7 @@ export default function IdCard({ student, schoolProfile, design = 'professional'
             >
               {student.photo ? (
                 <img
-                  src={getCloudinaryPhotoUrl(student.photo, { width: 310, height: 360 })}
+                  src={getStudentPhotoUrl(student.photo, { width: 310, height: 360 })}
                   alt={fullName}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"

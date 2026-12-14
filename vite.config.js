@@ -9,7 +9,7 @@ export default defineConfig({
     open: true
   },
   build: {
-    target: 'es2019',
+    target: 'es2022',
     cssCodeSplit: true,
     sourcemap: false,
     minify: 'esbuild',

@@ -68,14 +68,14 @@ import {
   supabaseDelete,
   fetchMyAssignedClasses
 } from './lib/supabase.js';
-import { isR2Configured, uploadImageToR2, uploadDataUrlToR2 } from './lib/r2Storage.js';
 import {
-  isCloudinaryConfigured,
-  uploadPassportPhoto,
-  uploadBrandingAsset,
-  uploadDataUrlToCloudinary,
-  getCloudinaryPhotoUrl
-} from './lib/cloudinaryStorage.js';
+  isCloudStorageConfigured,
+  uploadStudentPhoto,
+  uploadSchoolBranding,
+  uploadQueuedPhotoDataUrl,
+  getStudentPhotoUrl,
+  applyOffWhiteBackgroundAndUpload
+} from './utils/storageService.js';
 import {
   saveOfflineCache,
   loadOfflineCache,
@@ -419,6 +419,7 @@ export default function App() {
   const [profileStudent, setProfileStudent] = useState(null);
   const [admissionPhoto, setAdmissionPhoto] = useState(null);
   const [editPhoto, setEditPhoto] = useState(null);
+  const [isRemovingStudentBg, setIsRemovingStudentBg] = useState(false);
   const [isNewAdmissionModalOpen, setIsNewAdmissionModalOpen] = useState(false);
   const [isAddExpenseModalOpen, setIsAddExpenseModalOpen] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
@@ -572,7 +573,7 @@ export default function App() {
     setIsSyncing(true);
     try {
       const { syncedCount, remainingCount } = await flushSyncQueue({
-        uploadDataUrlToR2: isCloudinaryConfigured() ? uploadDataUrlToCloudinary : uploadDataUrlToR2,
+        uploadDataUrlToR2: uploadQueuedPhotoDataUrl,
         resolveTaskPayload,
         onPhotoSynced: ({ localRefId, field, url }) => {
           if (localRefId === 'school_profile' && field) {
@@ -692,10 +693,7 @@ export default function App() {
     }
 
     try {
-      const { url, sizeBytes, isWebP, storage, pendingUpload } = await uploadPassportPhoto(file, {
-        folder: 'edusphere/students',
-        maxDimension: 512,
-      });
+      const { url, sizeBytes, isWebP, storage, pendingUpload } = await uploadStudentPhoto(file);
       setter(url);
       if (pendingUpload) {
         await enqueueSyncTask({
@@ -718,6 +716,31 @@ export default function App() {
     }
   };
 
+  const handleStudentOffWhiteBg = async (currentPhoto, setter, studentIdRef = null) => {
+    if (!currentPhoto || isRemovingStudentBg) return;
+    setIsRemovingStudentBg(true);
+    try {
+      const { url, sizeBytes, pendingUpload } = await applyOffWhiteBackgroundAndUpload(currentPhoto, 'edusphere/students');
+      setter(url);
+      if (pendingUpload) {
+        await enqueueSyncTask({
+          type: 'r2_upload',
+          dataUrl: url,
+          folder: 'edusphere/students',
+          localRefId: studentIdRef || 'pending_student',
+          field: 'photo'
+        });
+        const q = await getSyncQueue();
+        setPendingSyncCount(q.length);
+      }
+      showToast(`Off-white background applied (${Math.round((sizeBytes || 0) / 1024)} KB).`);
+    } catch (err) {
+      showToast(err?.message || 'Could not remove background.');
+    } finally {
+      setIsRemovingStudentBg(false);
+    }
+  };
+
   const triggerPrint = () => {
     window.print();
   };
@@ -732,10 +755,10 @@ export default function App() {
     }
 
     try {
-      const { url, sizeBytes, isWebP, storage, pendingUpload } = await uploadBrandingAsset(file, {
-        folder: 'edusphere/branding',
-        maxDimension: field === 'logo_url' ? 512 : 900,
-      });
+      const { url, sizeBytes, isWebP, storage, pendingUpload } = await uploadSchoolBranding(
+        file,
+        field === 'logo_url' ? 512 : 900
+      );
       const updatedProfile = { ...schoolProfile, [field]: url };
       setSchoolProfile(updatedProfile);
       queueOrSync({
@@ -1186,7 +1209,7 @@ export default function App() {
   const totalMonthlyExpenses = expenses.reduce((acc, e) => acc + Number(e.amount), 0);
 
   const supabaseEnabled = isSupabaseConfigured();
-  const r2Enabled = isR2Configured();
+  const r2Enabled = isCloudStorageConfigured();
 
   const hydrateFromSupabase = async () => {
     if (!supabaseEnabled) return;
@@ -3995,7 +4018,7 @@ export default function App() {
                                 >
                                   {stu.photo ? (
                                     <img
-                                      src={getCloudinaryPhotoUrl(stu.photo, { width: 324, height: 420 })}
+                                      src={getStudentPhotoUrl(stu.photo, { width: 324, height: 420 })}
                                       alt={stu.full_name}
                                       referrerPolicy="no-referrer"
                                       className="w-full h-full object-cover rounded"
@@ -4919,15 +4942,25 @@ export default function App() {
                 </div>
                 <div>
                   <label className="font-bold text-slate-300 block mb-1">Student Photo</label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <label className="cursor-pointer px-3 py-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-xs font-bold hover:bg-indigo-500/30 transition flex items-center gap-1.5">
                       <Upload className="w-3.5 h-3.5" /> Upload Photo
                       <input type="file" accept="image/*" className="hidden" onChange={(e) => handleStudentPhoto(e, setAdmissionPhoto)} />
                     </label>
                     {admissionPhoto && (
-                      <button type="button" onClick={() => setAdmissionPhoto(null)} className="text-xs font-bold text-rose-400 hover:underline">
-                        Remove
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={isRemovingStudentBg}
+                          onClick={() => handleStudentOffWhiteBg(admissionPhoto, setAdmissionPhoto)}
+                          className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 disabled:opacity-60 text-white text-xs font-bold transition"
+                        >
+                          {isRemovingStudentBg ? 'Removing BG...' : 'Off-White BG'}
+                        </button>
+                        <button type="button" onClick={() => setAdmissionPhoto(null)} className="text-xs font-bold text-rose-400 hover:underline">
+                          Remove
+                        </button>
+                      </>
                     )}
                   </div>
                   <p className="text-[10px] text-slate-400 mt-1">JPG or PNG, passport size preferred.</p>
@@ -5405,15 +5438,25 @@ export default function App() {
                 </div>
                 <div>
                   <label className="font-bold text-slate-300 block mb-1">Student Photo</label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <label className="cursor-pointer px-3 py-2 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-xs font-bold hover:bg-indigo-500/30 transition flex items-center gap-1.5">
                       <Upload className="w-3.5 h-3.5" /> Upload Photo
                       <input type="file" accept="image/*" className="hidden" onChange={(e) => handleStudentPhoto(e, setEditPhoto, editingStudent.id)} />
                     </label>
                     {editPhoto && (
-                      <button type="button" onClick={() => setEditPhoto(null)} className="text-xs font-bold text-rose-400 hover:underline">
-                        Remove
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={isRemovingStudentBg}
+                          onClick={() => handleStudentOffWhiteBg(editPhoto, setEditPhoto, editingStudent.id)}
+                          className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 disabled:opacity-60 text-white text-xs font-bold transition"
+                        >
+                          {isRemovingStudentBg ? 'Removing BG...' : 'Off-White BG'}
+                        </button>
+                        <button type="button" onClick={() => setEditPhoto(null)} className="text-xs font-bold text-rose-400 hover:underline">
+                          Remove
+                        </button>
+                      </>
                     )}
                   </div>
                   <p className="text-[10px] text-slate-400 mt-1">JPG or PNG, passport size preferred.</p>
