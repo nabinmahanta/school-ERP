@@ -173,53 +173,58 @@ function ExamSubjectsEditor({ subjects, onChange, classLabel }) {
         </span>
         <span className="text-[10px] font-bold text-indigo-700">{selectedCount} selected</span>
       </div>
-      <div className="max-h-64 overflow-y-auto divide-y divide-slate-200 bg-white">
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-50 border-b border-slate-200 text-[9px] font-black uppercase tracking-wider text-slate-600">
+        <span className="flex-1 min-w-0">Subject</span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="w-16 text-center">Full</span>
+          <span className="w-16 text-center">Written</span>
+          <span className="w-16 text-center">Oral</span>
+        </div>
+      </div>
+      <div className="max-h-72 overflow-y-auto divide-y divide-slate-200 bg-white">
         {subjects.map((sub) => (
-          <div key={sub.id} className={`px-3 py-2 ${sub.enabled ? 'bg-white' : 'bg-slate-50 opacity-65'}`}>
-            <label className="flex items-center gap-2 text-xs font-bold text-slate-900 cursor-pointer">
+          <div
+            key={sub.id}
+            className={`px-3 py-1.5 flex items-center justify-between gap-2 ${sub.enabled ? 'bg-white' : 'bg-slate-50 opacity-65'}`}
+          >
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-900 cursor-pointer flex-1 min-w-0">
               <input
                 type="checkbox"
                 checked={sub.enabled}
                 onChange={(e) => update(sub.id, { enabled: e.target.checked })}
-                className="accent-indigo-600"
+                className="accent-indigo-600 shrink-0"
               />
               <span className="truncate text-slate-900">{sub.name}</span>
-              <span className="font-mono text-slate-500">({sub.code})</span>
+              <span className="font-mono text-[10px] text-slate-500 shrink-0 hidden sm:inline">({sub.code})</span>
             </label>
-            <div className="grid grid-cols-3 gap-2 mt-2">
-              <label className="block">
-                <span className="text-[9px] uppercase font-bold text-slate-600">Full Marks</span>
-                <input
-                  type="number"
-                  min="0"
-                  disabled={!sub.enabled}
-                  value={sub.fullMarks}
-                  onChange={(e) => update(sub.id, { fullMarks: toNumber(e.target.value) })}
-                  className="w-full mt-0.5 px-2 py-1 rounded-lg border border-slate-300 text-center font-mono text-xs font-bold text-slate-950 bg-white disabled:bg-slate-100 disabled:text-slate-500"
-                />
-              </label>
-              <label className="block">
-                <span className="text-[9px] uppercase font-bold text-slate-600">Written</span>
-                <input
-                  type="number"
-                  min="0"
-                  disabled={!sub.enabled}
-                  value={sub.writtenMarks}
-                  onChange={(e) => update(sub.id, { writtenMarks: toNumber(e.target.value) })}
-                  className="w-full mt-0.5 px-2 py-1 rounded-lg border border-slate-300 text-center font-mono text-xs font-bold text-slate-950 bg-white disabled:bg-slate-100 disabled:text-slate-500"
-                />
-              </label>
-              <label className="block">
-                <span className="text-[9px] uppercase font-bold text-slate-600">Oral</span>
-                <input
-                  type="number"
-                  min="0"
-                  disabled={!sub.enabled}
-                  value={sub.oralMarks}
-                  onChange={(e) => update(sub.id, { oralMarks: toNumber(e.target.value) })}
-                  className="w-full mt-0.5 px-2 py-1 rounded-lg border border-slate-300 text-center font-mono text-xs font-bold text-slate-950 bg-white disabled:bg-slate-100 disabled:text-slate-500"
-                />
-              </label>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <input
+                type="number"
+                min="0"
+                aria-label={`${sub.name} Full Marks`}
+                disabled={!sub.enabled}
+                value={sub.fullMarks}
+                onChange={(e) => update(sub.id, { fullMarks: toNumber(e.target.value) })}
+                className="w-16 px-1.5 py-1 rounded-lg border border-slate-300 text-center font-mono text-xs font-bold text-slate-950 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+              />
+              <input
+                type="number"
+                min="0"
+                aria-label={`${sub.name} Written Marks`}
+                disabled={!sub.enabled}
+                value={sub.writtenMarks}
+                onChange={(e) => update(sub.id, { writtenMarks: toNumber(e.target.value) })}
+                className="w-16 px-1.5 py-1 rounded-lg border border-slate-300 text-center font-mono text-xs font-bold text-slate-950 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+              />
+              <input
+                type="number"
+                min="0"
+                aria-label={`${sub.name} Oral Marks`}
+                disabled={!sub.enabled}
+                value={sub.oralMarks}
+                onChange={(e) => update(sub.id, { oralMarks: toNumber(e.target.value) })}
+                className="w-16 px-1.5 py-1 rounded-lg border border-slate-300 text-center font-mono text-xs font-bold text-slate-950 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+              />
             </div>
           </div>
         ))}
@@ -2842,6 +2847,13 @@ export default function App() {
                 <div className="lg:col-span-2 space-y-3">
                   {(() => {
                     const activeTx = selectedReceipt || feeTransactions[0];
+                    if (!activeTx) {
+                      return (
+                        <div className="p-8 text-center text-slate-300 text-xs border border-dashed border-white/20 rounded-2xl">
+                          No fee receipt selected yet. Collect a fee on the left to generate a printable receipt.
+                        </div>
+                      );
+                    }
                     const stu = students.find(s => s.id === activeTx?.student_id) || students[0];
                     const feeHeadsArr = activeTx.fee_heads || [{ fee_type: 'Tuition', amount: activeTx.amount_paid }];
                     const totalReceiptSum = feeHeadsArr.reduce((acc, item) => acc + Number(item.amount), 0);
