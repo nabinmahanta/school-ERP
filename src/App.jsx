@@ -426,6 +426,24 @@ export default function App() {
   const [whatsAppModalStudent, setWhatsAppModalStudent] = useState(null);
   const [barcodeInput, setBarcodeInput] = useState('');
   const barcodeInputRef = useRef(null);
+  const mainScrollRef = useRef(null);
+
+  useEffect(() => {
+    const resetScroll = () => {
+      if (typeof document !== 'undefined' && document.activeElement && document.activeElement.tagName === 'INPUT') {
+        document.activeElement.blur();
+      }
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      }
+      if (mainScrollRef.current) {
+        mainScrollRef.current.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      }
+    };
+    resetScroll();
+    const t = setTimeout(resetScroll, 120);
+    return () => clearTimeout(t);
+  }, [currentView, activeView]);
 
   const [studentSearchQuery, setStudentSearchQuery] = useState('');
   const [studentClassFilter, setStudentClassFilter] = useState('All');
@@ -471,7 +489,7 @@ export default function App() {
   const [feeForm, setFeeForm] = useState({
     student_id: 'stu-101',
     selectedFeeHeads: ['Tuition'],
-    selectedMonths: ['January', 'February', 'March'],
+    selectedMonths: [],
     amounts: { Tuition: 500, Admission: 5000, Computer: 1500, Transport: 0 },
     payment_mode: 'UPI'
   });
@@ -498,6 +516,7 @@ export default function App() {
         ...prev,
         student_id: studentId,
         selectedFeeHeads: nextHeads,
+        selectedMonths: [],
         amounts: {
           ...prev.amounts,
           Tuition: tuitionAmt,
@@ -2028,7 +2047,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto relative z-10">
+      <div ref={mainScrollRef} className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto relative z-10">
         <header className="no-print hidden md:flex h-20 glass-header px-8 items-center justify-between shrink-0 sticky top-0 z-40">
           <div className="flex items-center gap-4 min-w-0">
             <button
@@ -3003,9 +3022,9 @@ export default function App() {
                 <div className="glass-panel p-4 flex items-center justify-between text-white">
                   <div>
                     <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Today's Students</span>
-                    <div className="text-2xl font-black text-white mt-0.5">3 Enrolled</div>
+                    <div className="text-2xl font-black text-white mt-0.5">{totalStudentsCount} Enrolled</div>
                     <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-300 bg-emerald-500/20 px-2.5 py-0.5 rounded-full mt-1.5 shadow-sm border border-emerald-400/30">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> 3 Present today, 4 absent
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> {todayPresentCount} Present today, {Math.max(0, totalStudentsCount - todayPresentCount)} absent
                     </span>
                   </div>
                   <div className="w-11 h-11 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 shrink-0">
