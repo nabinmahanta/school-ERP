@@ -98,58 +98,69 @@ Deno.serve(async (req) => {
     }
 
     if (profileErr || callerProfile?.role !== 'super_admin') {
-      const reason = profileErr?.message
-        ? `Profile lookup error: ${profileErr.message}`
-        : `Account (${caller.email}) has role "${callerProfile?.role || 'none'}" instead of super_admin.`;
       return new Response(
-        JSON.stringify({ error: `Forbidden: ${reason}` }),
+        JSON.stringify({ error: 'Forbidden: Administrator privileges required.' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // 3. Parse request body
+    // 3. Parse & strictly validate request body
     const body = await req.json();
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '').trim();
-    const fullName = String(body.full_name || 'Faculty Member').trim();
+    const fullName = String(body.full_name || 'Faculty Member').trim().slice(0, 120);
+    const ALLOWED_SECTIONS = new Set(['All', 'A', 'B']);
     type AssignmentItem = { class_id: string; section: string };
     const normalizedMap = new Map<string, AssignmentItem>();
     if (Array.isArray(body.assigned_classes)) {
       for (const item of body.assigned_classes) {
         if (typeof item === 'string') {
-          const classId = item.trim();
+          const classId = item.trim().slice(0, 40);
           if (classId) normalizedMap.set(`${classId}::All`, { class_id: classId, section: 'All' });
         } else if (item && typeof item === 'object') {
-          const classId = String((item as Record<string, unknown>).class_id || '').trim();
-          const section = String((item as Record<string, unknown>).section || 'All').trim() || 'All';
+          const classId = String((item as Record<string, unknown>).class_id || '').trim().slice(0, 40);
+          const rawSection = String((item as Record<string, unknown>).section || 'All').trim() || 'All';
+          const section = ALLOWED_SECTIONS.has(rawSection) ? rawSection : 'All';
           if (classId) normalizedMap.set(`${classId}::${section}`, { class_id: classId, section });
         }
       }
     }
     const assignedClasses: AssignmentItem[] = Array.from(normalizedMap.values());
 
-    if (!email) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return new Response(
-        JSON.stringify({ error: 'Teacher login email is required.' }),
+        JSON.stringify({ error: 'A valid teacher login email is required.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // 4. Create or find existing Auth user
+    // 4. Create or find existing Auth user (never allow modifying/demoting super_admin)
     let teacherUserId: string | null = null;
     const { data: existingProfile } = await adminClient
       .from('profiles')
-      .select('id')
+      .select('id, role')
       .eq('email', email)
       .maybeSingle();
 
     if (existingProfile?.id) {
+      if (existingProfile.role === 'super_admin') {
+        return new Response(
+          JSON.stringify({ error: 'Forbidden: Cannot modify or demote an administrator account.' }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
       teacherUserId = existingProfile.id;
       if (password && password.length >= 6) {
-        await adminClient.auth.admin.updateUserById(teacherUserId, {
+        const { error: updateAuthErr } = await adminClient.auth.admin.updateUserById(teacherUserId, {
           password,
           user_metadata: { full_name: fullName, role: 'teacher' },
         });
+        if (updateAuthErr) {
+          return new Response(
+            JSON.stringify({ error: 'Failed to update teacher password.' }),
+            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
       }
     } else {
       if (!password || password.length < 6) {
@@ -166,7 +177,7 @@ Deno.serve(async (req) => {
       });
       if (createErr || !created?.user?.id) {
         return new Response(
-          JSON.stringify({ error: createErr?.message || 'Failed to create Auth user.' }),
+          JSON.stringify({ error: 'Failed to create teacher account. The email may already be registered.' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
@@ -186,12 +197,17 @@ Deno.serve(async (req) => {
 
     if (upsertErr) {
       return new Response(
-        JSON.stringify({ error: upsertErr.message }),
+        JSON.stringify({ error: 'Failed to save teacher profile.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // 6. Replace assigned classes in teacher_assignments
+    // 6. Replace assigned classes in teacher_assignments (preserve previous on failure)
+    const { data: previousRows } = await adminClient
+      .from('teacher_assignments')
+      .select('teacher_id, class_id, section')
+      .eq('teacher_id', teacherUserId);
+
     await adminClient.from('teacher_assignments').delete().eq('teacher_id', teacherUserId);
     if (assignedClasses.length > 0) {
       const rows = assignedClasses.map((item) => ({
@@ -201,8 +217,11 @@ Deno.serve(async (req) => {
       }));
       const { error: assignErr } = await adminClient.from('teacher_assignments').insert(rows);
       if (assignErr) {
+        if (Array.isArray(previousRows) && previousRows.length > 0) {
+          await adminClient.from('teacher_assignments').insert(previousRows);
+        }
         return new Response(
-          JSON.stringify({ error: assignErr.message }),
+          JSON.stringify({ error: 'Failed to save class assignments.' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
