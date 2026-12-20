@@ -1355,8 +1355,13 @@ export default function App() {
 
   const totalStudentsCount = students.length;
   const todayPresentCount = attendanceList.filter(a => a.date === new Date().toISOString().split('T')[0] && (a.status === 'Present' || a.status === 'Late')).length;
-  const todayFeesCollected = 28000;
-  const todayExpenses = 14500;
+  const todayIso = new Date().toISOString().split('T')[0];
+  const todayFeesCollected = feeTransactions
+    .filter((t) => t.date === todayIso)
+    .reduce((acc, t) => acc + Number(t.amount_paid || 0), 0);
+  const todayExpenses = expenses
+    .filter((e) => e.date === todayIso)
+    .reduce((acc, e) => acc + Number(e.amount || 0), 0);
 
   const activeStudentsCount = students.filter(s => s.status === 'Active').length;
   const totalFeesCollected = feeTransactions.reduce((acc, t) => acc + Number(t.amount_paid), 0);
@@ -5018,19 +5023,51 @@ export default function App() {
           {activeView === 'expenses-notices' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="glass-panel p-5 space-y-3 text-white">
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                  <h3 className="font-extrabold text-white text-sm">School Expense Vouchers</h3>
+                <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+                  <h3 className="font-extrabold text-white text-sm">School Expense Vouchers ({expenses.length})</h3>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddExpenseModalOpen(true)}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1 transition shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add Expense
+                  </button>
                 </div>
-                {expenses.map(exp => (
-                  <div key={exp.id} className="p-3 rounded-xl bg-white/5 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/30">{exp.category}</span>
-                      <div className="font-bold text-white text-sm mt-0.5">{exp.title}</div>
-                      <div className="text-xs text-slate-400">{exp.description} • {exp.date}</div>
+                {expenses.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-6">No expense vouchers recorded yet.</p>
+                ) : (
+                  expenses.map(exp => (
+                    <div key={exp.id} className="p-3 rounded-xl bg-white/5 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/30">{exp.category}</span>
+                        <div className="font-bold text-white text-sm mt-0.5">{exp.title}</div>
+                        <div className="text-xs text-slate-400">{exp.description} • {exp.date}</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-black text-rose-400 text-sm">{formatINR(exp.amount)}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!window.confirm(`Delete expense "${exp.title}" (${formatINR(exp.amount)})?`)) return;
+                            setExpenses((prev) => prev.filter((item) => item.id !== exp.id));
+                            if (UUID_RE.test(String(exp.id))) {
+                              queueOrSync({
+                                type: 'supabase_delete',
+                                table: 'expenses',
+                                matchQuery: `id=eq.${encodeURIComponent(exp.id)}`
+                              });
+                            }
+                            showToast(`Expense deleted: ${exp.title}`);
+                          }}
+                          className="p-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white transition"
+                          title="Delete Expense"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                    <span className="font-black text-rose-400 text-sm">{formatINR(exp.amount)}</span>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
 
               <div className="glass-panel p-5 space-y-3 text-white">
@@ -5409,6 +5446,17 @@ export default function App() {
                 };
                 setExpenses([newExp, ...expenses]);
                 setIsAddExpenseModalOpen(false);
+                queueOrSync({
+                  type: 'supabase_insert',
+                  table: 'expenses',
+                  payload: {
+                    title: newExp.title,
+                    category: newExp.category,
+                    amount: newExp.amount,
+                    date: newExp.date,
+                    description: newExp.description || ''
+                  }
+                });
                 showToast(`Expense Logged: ${newExp.title} (${formatINR(newExp.amount)})`);
               }}
               className="space-y-4 text-xs"
