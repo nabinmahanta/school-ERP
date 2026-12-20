@@ -64,8 +64,26 @@ export default function TeachersStaffSection({
   const [profileTeacher, setProfileTeacher] = useState(null);
   const [modalPhoto, setModalPhoto] = useState(null);
   const [assignedClasses, setAssignedClasses] = useState([]);
+  const [assignClassPick, setAssignClassPick] = useState('Class 1');
+  const [assignSectionPick, setAssignSectionPick] = useState('All');
   const [isSavingAuth, setIsSavingAuth] = useState(false);
   const [isRemovingTeacherBg, setIsRemovingTeacherBg] = useState(false);
+
+  const normalizeAssignments = (list) => {
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((item) => {
+        if (typeof item === 'string') {
+          const cls = item.trim();
+          return cls ? { class_id: cls, section: 'All' } : null;
+        }
+        if (item && typeof item === 'object' && item.class_id) {
+          return { class_id: String(item.class_id).trim(), section: String(item.section || 'All').trim() || 'All' };
+        }
+        return null;
+      })
+      .filter(Boolean);
+  };
 
   // Departments list extracted dynamically from teachers
   const departments = useMemo(() => {
@@ -152,7 +170,9 @@ export default function TeachersStaffSection({
   const handleOpenEdit = (teacher) => {
     setEditingTeacher(teacher);
     setModalPhoto(teacher.photo || null);
-    setAssignedClasses(Array.isArray(teacher.assigned_classes) ? teacher.assigned_classes : []);
+    setAssignedClasses(normalizeAssignments(teacher.assigned_classes));
+    setAssignClassPick(classLevels[0] || 'Class 1');
+    setAssignSectionPick('All');
   };
 
   // Open Add Modal
@@ -160,12 +180,26 @@ export default function TeachersStaffSection({
     setEditingTeacher(null);
     setModalPhoto(null);
     setAssignedClasses([]);
+    setAssignClassPick(classLevels[0] || 'Class 1');
+    setAssignSectionPick('All');
     setIsAddModalOpen(true);
   };
 
-  const toggleAssignedClass = (cls) => {
+  const handleAddAssignment = () => {
+    const cls = String(assignClassPick || '').trim();
+    const sec = String(assignSectionPick || 'All').trim() || 'All';
+    if (!cls) return;
+    setAssignedClasses((prev) => {
+      const normalized = normalizeAssignments(prev);
+      const exists = normalized.some((a) => a.class_id === cls && a.section === sec);
+      if (exists) return normalized;
+      return [...normalized, { class_id: cls, section: sec }];
+    });
+  };
+
+  const handleRemoveAssignment = (cls, sec) => {
     setAssignedClasses((prev) =>
-      prev.includes(cls) ? prev.filter((item) => item !== cls) : [...prev, cls]
+      normalizeAssignments(prev).filter((a) => !(a.class_id === cls && a.section === sec))
     );
   };
 
@@ -1165,25 +1199,58 @@ export default function TeachersStaffSection({
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1.5">Assign Classes (Marks entry restricted to these classes; attendance works for all students)</label>
+                    <label className="font-bold text-slate-700 block mb-1.5">
+                      Assign Class &amp; Section (Marks entry restricted to these; attendance works for all students)
+                    </label>
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      <select
+                        value={assignClassPick}
+                        onChange={(e) => setAssignClassPick(e.target.value)}
+                        className="flex-1 min-w-[120px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold !bg-white !text-slate-950"
+                      >
+                        <option value="All Class">All Class</option>
+                        {classLevels.map((cls) => (
+                          <option key={cls} value={cls}>{cls}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={assignSectionPick}
+                        onChange={(e) => setAssignSectionPick(e.target.value)}
+                        className="w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold !bg-white !text-slate-950"
+                      >
+                        <option value="All">All Sections</option>
+                        <option value="A">Section A</option>
+                        <option value="B">Section B</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={handleAddAssignment}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+                      >
+                        + Assign
+                      </button>
+                    </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {['All Class', ...classLevels].map((cls) => {
-                        const checked = assignedClasses.includes(cls);
-                        return (
-                          <button
-                            key={cls}
-                            type="button"
-                            onClick={() => toggleAssignedClass(cls)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
-                              checked
-                                ? 'bg-emerald-600 text-white border-emerald-600'
-                                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                            }`}
+                      {normalizeAssignments(assignedClasses).length === 0 ? (
+                        <span className="text-[11px] text-slate-500">No class &amp; section assigned yet.</span>
+                      ) : (
+                        normalizeAssignments(assignedClasses).map((item) => (
+                          <span
+                            key={`${item.class_id}::${item.section}`}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white"
                           >
-                            {checked ? '✓ ' : ''}{cls}
-                          </button>
-                        );
-                      })}
+                            {item.class_id} • {item.section === 'All' ? 'All Sec' : `Sec ${item.section}`}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveAssignment(item.class_id, item.section)}
+                              className="hover:text-rose-200 font-black leading-none"
+                              aria-label={`Remove ${item.class_id} ${item.section}`}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))
+                      )}
                     </div>
                   </div>
                 </div>

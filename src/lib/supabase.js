@@ -96,7 +96,8 @@ export async function supabaseSignIn(email, password) {
     throw new Error('Unable to verify account permissions right now. Please try again.');
   }
 
-  return { session, user: data.user, role };
+  saveSession({ ...session, role });
+  return { session: { ...session, role }, user: data.user, role };
 }
 
 export async function supabaseSignOut() {
@@ -215,7 +216,11 @@ export async function fetchMyAssignedClasses() {
   if (!session?.user?.id) return [];
   const rows = await supabaseSelect(
     'teacher_assignments',
-    `select=class_id&teacher_id=eq.${encodeURIComponent(session.user.id)}`
+    `select=class_id,section&teacher_id=eq.${encodeURIComponent(session.user.id)}`
   ).catch(() => null);
-  return Array.isArray(rows) ? rows.map((r) => r.class_id).filter(Boolean) : [];
+  return Array.isArray(rows)
+    ? rows
+        .filter((r) => r?.class_id)
+        .map((r) => ({ class_id: r.class_id, section: r.section || 'All' }))
+    : [];
 }

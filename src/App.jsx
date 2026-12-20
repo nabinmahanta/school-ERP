@@ -370,12 +370,37 @@ function LegalPolicyModal({ mode, onClose, schoolProfile }) {
 }
 
 export default function App() {
-  const [currentView, setCurrentView] = useState('landing');
-  const [activeView, setActiveView] = useState('dashboard');
+  const [currentView, setCurrentView] = useState(() => {
+    try {
+      const existingSession = isSupabaseConfigured() ? getSupabaseSession() : null;
+      if (existingSession?.access_token) return 'dashboard';
+      if (!isSupabaseConfigured() && sessionStorage.getItem('edusphere_demo_logged_in') === '1') {
+        return 'dashboard';
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 'landing';
+  });
+  const [activeView, setActiveView] = useState(() => {
+    try {
+      return sessionStorage.getItem('edusphere_active_view') || 'dashboard';
+    } catch {
+      return 'dashboard';
+    }
+  });
   const [dashboardTheme, setDashboardTheme] = useState('v7-dark'); // 'v7-dark' | 'lullo-light'
   const [dashboardTab, setDashboardTab] = useState('overview'); // 'overview' | 'financials' | 'attendance'
   const [admitMobileFitMode, setAdmitMobileFitMode] = useState('fit'); // 'fit' | 'scroll'
-  const [userRole, setUserRole] = useState('super_admin');
+  const [userRole, setUserRole] = useState(() => {
+    try {
+      const existingSession = isSupabaseConfigured() ? getSupabaseSession() : null;
+      if (existingSession?.role) return existingSession.role;
+      return sessionStorage.getItem('edusphere_user_role') || 'super_admin';
+    } catch {
+      return 'super_admin';
+    }
+  });
   const [loginRole, setLoginRole] = useState('admin');
   const [loginForm, setLoginForm] = useState({ username: '', password: '' });
   const [loginError, setLoginError] = useState('');
@@ -384,9 +409,41 @@ export default function App() {
   const [teacherAssignedClasses, setTeacherAssignedClasses] = useState([]);
   const [legalModal, setLegalModal] = useState(null); // null | 'privacy' | 'terms'
 
+  const normalizeTeacherAssignments = (list) => {
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((item) => {
+        if (typeof item === 'string') {
+          const cls = item.trim();
+          return cls ? { class_id: cls, section: 'All' } : null;
+        }
+        if (item && typeof item === 'object' && item.class_id) {
+          return { class_id: String(item.class_id).trim(), section: String(item.section || 'All').trim() || 'All' };
+        }
+        return null;
+      })
+      .filter(Boolean);
+  };
+
+  const canTeacherAccessClassSection = (classId, section) => {
+    const list = normalizeTeacherAssignments(teacherAssignedClasses);
+    if (list.length === 0) return false;
+    return list.some(
+      (a) =>
+        (a.class_id === 'All Class' || a.class_id === classId) &&
+        (a.section === 'All' || !section || a.section === section)
+    );
+  };
+
   useEffect(() => {
     if (userRole === 'teacher' && !TEACHER_VIEWS.includes(activeView)) {
       setActiveView('dashboard');
+    }
+    try {
+      sessionStorage.setItem('edusphere_active_view', activeView);
+      sessionStorage.setItem('edusphere_user_role', userRole);
+    } catch {
+      // Ignore storage errors
     }
   }, [userRole, activeView]);
   const [toastMessage, setToastMessage] = useState(null);
@@ -1349,6 +1406,15 @@ export default function App() {
       }
       const activeSession = getSupabaseSession();
       if (activeSession) {
+        if (activeSession.user?.id) {
+          const roleRows = await supabaseSelect(
+            'profiles',
+            `select=role&id=eq.${encodeURIComponent(activeSession.user.id)}&limit=1`
+          ).catch(() => null);
+          if (Array.isArray(roleRows) && roleRows[0]?.role) {
+            setUserRole(roleRows[0].role === 'super_admin' ? 'super_admin' : 'teacher');
+          }
+        }
         const sessionEmail = String(activeSession.user?.email || '').trim().toLowerCase();
         if (sessionEmail) {
           const teacherList = mappedTeachers.length > 0 ? mappedTeachers : teachers;
@@ -1366,11 +1432,15 @@ export default function App() {
             });
           }
         }
-        const assigned = await fetchMyAssignedClasses();
-        if (Array.isArray(assigned)) {
-          setTeacherAssignedClasses(assigned);
-          if (assigned.length > 0 && !assigned.includes('All Class')) {
-            setMarksEntryClass((prev) => (assigned.includes(prev) ? prev : assigned[0]));
+        const assigned = normalizeTeacherAssignments(await fetchMyAssignedClasses());
+        setTeacherAssignedClasses(assigned);
+        const firstSpecific = assigned.find((a) => a.class_id !== 'All Class');
+        if (firstSpecific) {
+          setMarksEntryClass((prev) =>
+            assigned.some((a) => a.class_id === prev || a.class_id === 'All Class') ? prev : firstSpecific.class_id
+          );
+          if (firstSpecific.section !== 'All') {
+            setMarksEntrySection(firstSpecific.section);
           }
         }
       }
@@ -1414,6 +1484,7 @@ export default function App() {
       }
       setLoginError('');
       setUserRole('super_admin');
+      try { sessionStorage.setItem('edusphere_demo_logged_in', '1'); } catch {}
       setLoginForm({ username: '', password: '' });
       setActiveView('dashboard');
       setCurrentView('dashboard');
@@ -1447,10 +1518,12 @@ export default function App() {
               subject: ''
             }
           );
-          const assigned = role === 'super_admin' ? [] : await fetchMyAssignedClasses();
+          const assigned = role === 'super_admin' ? [] : normalizeTeacherAssignments(await fetchMyAssignedClasses());
           setTeacherAssignedClasses(assigned);
-          if (assigned.length > 0 && !assigned.includes('All Class')) {
-            setMarksEntryClass(assigned[0]);
+          const firstSpecific = assigned.find((a) => a.class_id !== 'All Class');
+          if (firstSpecific) {
+            setMarksEntryClass(firstSpecific.class_id);
+            setMarksEntrySection(firstSpecific.section || 'All');
           }
           setLoginForm({ username: '', password: '' });
           setActiveView('dashboard');
@@ -1544,6 +1617,14 @@ export default function App() {
 
   const handleLogout = () => {
     supabaseSignOut();
+    try {
+      sessionStorage.removeItem('edusphere_demo_logged_in');
+      sessionStorage.removeItem('edusphere_active_view');
+      sessionStorage.removeItem('edusphere_user_role');
+    } catch {
+      // Ignore storage errors
+    }
+    setTeacherAssignedClasses([]);
     setLoginForm({ username: '', password: '' });
     setLoginError('');
     setCurrentView('landing');
@@ -1827,10 +1908,9 @@ export default function App() {
     const targetStudent = students.find((s) => s.id === targetStudentId) || null;
     if (
       isTeacher &&
-      !teacherAssignedClasses.includes('All Class') &&
-      (!targetStudent || !teacherAssignedClasses.includes(targetStudent.class_id))
+      (!targetStudent || !canTeacherAccessClassSection(targetStudent.class_id, targetStudent.section))
     ) {
-      showToast('Access denied: You can only enter marks for your assigned class(es).');
+      showToast('Access denied: You can only enter marks for your assigned class & section.');
       return;
     }
     const max = field === 'theory_marks_obtained' ? sub.maxTheory : sub.maxPractical;
@@ -3522,17 +3602,19 @@ export default function App() {
           )}
 
           {activeView === 'marks-entry' && (() => {
+            const normalizedAssignments = normalizeTeacherAssignments(teacherAssignedClasses);
+            const hasAllClasses = normalizedAssignments.some((a) => a.class_id === 'All Class');
             const allowedMarksClasses =
-              isTeacher && !teacherAssignedClasses.includes('All Class')
-                ? teacherAssignedClasses
+              isTeacher && !hasAllClasses
+                ? Array.from(new Set(normalizedAssignments.map((a) => a.class_id)))
                 : CLASS_LEVELS;
 
-            if (isTeacher && allowedMarksClasses.length === 0) {
+            if (isTeacher && normalizedAssignments.length === 0) {
               return (
                 <div className="glass-panel p-6 text-center text-white space-y-2">
                   <h3 className="font-bold text-base">No Classes Assigned</h3>
                   <p className="text-xs text-slate-300">
-                    You do not have any assigned classes for Marks Entry yet. Please ask your Administrator to assign your class(es) in Teachers &amp; Staff.
+                    You do not have any assigned classes or sections for Marks Entry yet. Please ask your Administrator to assign them in Teachers &amp; Staff.
                   </p>
                 </div>
               );
@@ -3541,8 +3623,20 @@ export default function App() {
             const effectiveMarksClass = allowedMarksClasses.includes(marksEntryClass)
               ? marksEntryClass
               : allowedMarksClasses[0];
+
+            const classAssignments = normalizedAssignments.filter(
+              (a) => a.class_id === 'All Class' || a.class_id === effectiveMarksClass
+            );
+            const hasAllSections = !isTeacher || classAssignments.some((a) => a.section === 'All');
+            const allowedSections = hasAllSections
+              ? ['All', 'A', 'B']
+              : Array.from(new Set(classAssignments.map((a) => a.section)));
+            const effectiveMarksSection = allowedSections.includes(marksEntrySection)
+              ? marksEntrySection
+              : allowedSections[0];
+
             const classStudents = students.filter(
-              s => s.class_id === effectiveMarksClass && (marksEntrySection === 'All' || s.section === marksEntrySection)
+              s => s.class_id === effectiveMarksClass && (effectiveMarksSection === 'All' || s.section === effectiveMarksSection)
             );
             const activeSubject = marksEntrySubjects.find(sub => sub.id === marksEntrySubjectId) || marksEntrySubjects[0];
             const handleMarksEnter = (e, col, rowIndex) => {
@@ -3623,20 +3717,22 @@ export default function App() {
                   <div>
                     <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Select Section</label>
                     <select
-                      value={marksEntrySection}
+                      value={effectiveMarksSection}
                       onChange={(e) => {
                         const sec = e.target.value;
                         setMarksEntrySection(sec);
                         const firstStudent = students.find(
-                          s => s.class_id === marksEntryClass && (sec === 'All' || s.section === sec)
+                          s => s.class_id === effectiveMarksClass && (sec === 'All' || s.section === sec)
                         );
                         setMarksEntryStudentId(firstStudent ? firstStudent.id : '');
                       }}
                       className="px-3 py-2 rounded-xl border border-white/20 text-xs font-bold bg-[rgba(0,240,255,0.3)] text-white"
                     >
-                      <option value="All">All Sections</option>
-                      <option value="A">Section A</option>
-                      <option value="B">Section B</option>
+                      {allowedSections.map((sec) => (
+                        <option key={sec} value={sec}>
+                          {sec === 'All' ? 'All Sections' : `Section ${sec}`}
+                        </option>
+                      ))}
                     </select>
                   </div>
 

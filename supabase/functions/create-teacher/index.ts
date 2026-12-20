@@ -112,9 +112,21 @@ Deno.serve(async (req) => {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '').trim();
     const fullName = String(body.full_name || 'Faculty Member').trim();
-    const assignedClasses: string[] = Array.isArray(body.assigned_classes)
-      ? body.assigned_classes.map((c: unknown) => String(c).trim()).filter(Boolean)
-      : [];
+    type AssignmentItem = { class_id: string; section: string };
+    const normalizedMap = new Map<string, AssignmentItem>();
+    if (Array.isArray(body.assigned_classes)) {
+      for (const item of body.assigned_classes) {
+        if (typeof item === 'string') {
+          const classId = item.trim();
+          if (classId) normalizedMap.set(`${classId}::All`, { class_id: classId, section: 'All' });
+        } else if (item && typeof item === 'object') {
+          const classId = String((item as Record<string, unknown>).class_id || '').trim();
+          const section = String((item as Record<string, unknown>).section || 'All').trim() || 'All';
+          if (classId) normalizedMap.set(`${classId}::${section}`, { class_id: classId, section });
+        }
+      }
+    }
+    const assignedClasses: AssignmentItem[] = Array.from(normalizedMap.values());
 
     if (!email) {
       return new Response(
@@ -182,10 +194,10 @@ Deno.serve(async (req) => {
     // 6. Replace assigned classes in teacher_assignments
     await adminClient.from('teacher_assignments').delete().eq('teacher_id', teacherUserId);
     if (assignedClasses.length > 0) {
-      const rows = assignedClasses.map((class_id) => ({
+      const rows = assignedClasses.map((item) => ({
         teacher_id: teacherUserId,
-        class_id,
-        section: 'All',
+        class_id: item.class_id,
+        section: item.section || 'All',
       }));
       const { error: assignErr } = await adminClient.from('teacher_assignments').insert(rows);
       if (assignErr) {

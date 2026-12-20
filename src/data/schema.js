@@ -257,6 +257,28 @@ AS $$
   );
 $$;
 
+-- Safe helper: checks if current user is super_admin OR assigned to target_class + target_section
+CREATE OR REPLACE FUNCTION public.teacher_has_class_section(target_class TEXT, target_section TEXT)
+RETURNS BOOLEAN
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT (
+    public.current_user_role() = 'super_admin'
+    OR (
+      public.current_user_role() = 'teacher'
+      AND EXISTS (
+        SELECT 1 FROM public.teacher_assignments ta
+        WHERE ta.teacher_id = auth.uid()
+          AND (ta.class_id = target_class OR ta.class_id = 'All Class')
+          AND (ta.section IS NULL OR ta.section = 'All' OR ta.section = target_section)
+      )
+    )
+  );
+$$;
+
 -- Teacher Assignments: super_admin manages all; teachers read own assignments
 DROP POLICY IF EXISTS "teacher_assignments_admin_all" ON teacher_assignments;
 CREATE POLICY "teacher_assignments_admin_all" ON teacher_assignments
@@ -311,21 +333,21 @@ CREATE POLICY "attendance_staff_all" ON attendance
   FOR ALL USING (public.current_user_role() IN ('super_admin', 'teacher'))
   WITH CHECK (public.current_user_role() IN ('super_admin', 'teacher'));
 
--- Marks: admin full access; teachers only for assigned classes
+-- Marks: admin full access; teachers only for assigned class + section
 DROP POLICY IF EXISTS "marks_staff_all" ON marks;
 CREATE POLICY "marks_staff_all" ON marks
   FOR ALL USING (
     public.current_user_role() = 'super_admin'
     OR EXISTS (
       SELECT 1 FROM public.students s
-      WHERE s.id = marks.student_id AND public.teacher_has_class(s.class_id)
+      WHERE s.id = marks.student_id AND public.teacher_has_class_section(s.class_id, s.section)
     )
   )
   WITH CHECK (
     public.current_user_role() = 'super_admin'
     OR EXISTS (
       SELECT 1 FROM public.students s
-      WHERE s.id = marks.student_id AND public.teacher_has_class(s.class_id)
+      WHERE s.id = marks.student_id AND public.teacher_has_class_section(s.class_id, s.section)
     )
   );
 
@@ -375,4 +397,5 @@ GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
 GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.teacher_has_class(TEXT) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.teacher_has_class_section(TEXT, TEXT) TO authenticated, service_role;
 `;
