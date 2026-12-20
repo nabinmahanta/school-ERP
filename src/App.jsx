@@ -460,14 +460,79 @@ export default function App() {
   const [selectedBirthdayPersonId, setSelectedBirthdayPersonId] = useState('all');
 
   const [feeFilterClass, setFeeFilterClass] = useState('All');
+  const [feeStructure, setFeeStructure] = useState(() => ({
+    tuitionByClass: Object.fromEntries(CLASS_LEVELS.map((cls) => [cls, 500])),
+    transportByPlace: [
+      { place: 'Karchadanga', amount: 300 },
+      { place: 'Dohil', amount: 400 },
+      { place: 'Gazole', amount: 600 }
+    ]
+  }));
   const [feeForm, setFeeForm] = useState({
     student_id: 'stu-101',
     selectedFeeHeads: ['Tuition'],
     selectedMonths: ['January', 'February', 'March'],
-    amounts: { Tuition: 4000, Admission: 5000, Computer: 1500, Transport: 2000 },
+    amounts: { Tuition: 500, Admission: 5000, Computer: 1500, Transport: 0 },
     payment_mode: 'UPI'
   });
   const [pendingFeeTx, setPendingFeeTx] = useState(null);
+
+  const applyStudentFeeAutoFill = (studentId, overrideStructure = feeStructure) => {
+    const stu = students.find((s) => s.id === studentId);
+    if (!stu) {
+      setFeeForm((prev) => ({ ...prev, student_id: studentId }));
+      return;
+    }
+    const tuitionAmt = Number(overrideStructure?.tuitionByClass?.[stu.class_id] ?? 0);
+    const placeName = String(stu.transport_place || '').trim().toLowerCase();
+    const matchedPlace = (overrideStructure?.transportByPlace || []).find(
+      (item) => String(item.place || '').trim().toLowerCase() === placeName
+    );
+    const needsTransport = stu.car_needed === 'Yes' && matchedPlace;
+    const transportAmt = needsTransport ? Number(matchedPlace.amount || 0) : 0;
+
+    setFeeForm((prev) => {
+      const nextHeads = ['Tuition'];
+      if (needsTransport) nextHeads.push('Transport');
+      return {
+        ...prev,
+        student_id: studentId,
+        selectedFeeHeads: nextHeads,
+        amounts: {
+          ...prev.amounts,
+          Tuition: tuitionAmt,
+          Transport: transportAmt
+        }
+      };
+    });
+  };
+
+  const handleSaveFeeStructure = (nextStructure) => {
+    setFeeStructure(nextStructure);
+    queueOrSync({
+      type: 'supabase_upsert',
+      table: 'school_settings',
+      onConflict: 'id',
+      payload: {
+        id: 'default',
+        school_name: schoolProfile.school_name,
+        affiliation_no: schoolProfile.affiliation_no,
+        dise_no: schoolProfile.dise_no,
+        address: schoolProfile.address,
+        phone: schoolProfile.phone,
+        controller_name: schoolProfile.controller_name,
+        principal_name: schoolProfile.principal_name,
+        logo_url: schoolProfile.logo_url || null,
+        seal_url: schoolProfile.seal_url || null,
+        principal_signature_url: schoolProfile.principal_signature_url || null,
+        fee_structure: nextStructure
+      }
+    });
+    if (feeForm.student_id) {
+      applyStudentFeeAutoFill(feeForm.student_id, nextStructure);
+    }
+    showToast('Fee Structure saved and synced!');
+  };
 
   const [schoolTime, setSchoolTime] = useState({
     openingTime: '08:00 AM',
@@ -638,6 +703,14 @@ export default function App() {
         if (Array.isArray(cached.expenses)) setExpenses(cached.expenses);
         if (Array.isArray(cached.notices)) setNotices(cached.notices);
         if (cached.schoolProfile) setSchoolProfile(cached.schoolProfile);
+        if (cached.feeStructure && typeof cached.feeStructure === 'object') {
+          setFeeStructure((prev) => ({
+            tuitionByClass: { ...prev.tuitionByClass, ...(cached.feeStructure.tuitionByClass || {}) },
+            transportByPlace: Array.isArray(cached.feeStructure.transportByPlace)
+              ? cached.feeStructure.transportByPlace
+              : prev.transportByPlace
+          }));
+        }
       }
       const q = await getSyncQueue();
       if (mounted) {
@@ -679,9 +752,10 @@ export default function App() {
       marks,
       expenses,
       notices,
-      schoolProfile
+      schoolProfile,
+      feeStructure
     });
-  }, [students, teachers, feeTransactions, attendanceList, exams, marks, expenses, notices, schoolProfile]);
+  }, [students, teachers, feeTransactions, attendanceList, exams, marks, expenses, notices, schoolProfile, feeStructure]);
 
   const handleStudentPhoto = async (e, setter, studentIdRef = null) => {
     const file = e.target.files && e.target.files[0];
@@ -1228,8 +1302,10 @@ export default function App() {
       if (Array.isArray(dbStudents) && dbStudents.length > 0) {
         setStudents(dbStudents.map((s) => ({ ...s, photo: s.photo_url || s.photo || '' })));
       }
+      let mappedTeachers = [];
       if (Array.isArray(dbTeachers) && dbTeachers.length > 0) {
-        setTeachers(dbTeachers.map((t) => ({ ...t, photo: t.photo_url || t.photo || '' })));
+        mappedTeachers = dbTeachers.map((t) => ({ ...t, photo: t.photo_url || t.photo || '' }));
+        setTeachers(mappedTeachers);
       }
       if (Array.isArray(dbExams) && dbExams.length > 0) {
         setExams(dbExams);
@@ -1241,9 +1317,36 @@ export default function App() {
       if (Array.isArray(dbExpenses) && dbExpenses.length > 0) setExpenses(dbExpenses);
       if (Array.isArray(dbNotices) && dbNotices.length > 0) setNotices(dbNotices);
       if (Array.isArray(dbSettings) && dbSettings[0]) {
-        setSchoolProfile((prev) => ({ ...prev, ...dbSettings[0] }));
+        const { fee_structure, ...brandingFields } = dbSettings[0];
+        setSchoolProfile((prev) => ({ ...prev, ...brandingFields }));
+        if (fee_structure && typeof fee_structure === 'object' && Object.keys(fee_structure).length > 0) {
+          setFeeStructure((prev) => ({
+            tuitionByClass: { ...prev.tuitionByClass, ...(fee_structure.tuitionByClass || {}) },
+            transportByPlace: Array.isArray(fee_structure.transportByPlace)
+              ? fee_structure.transportByPlace
+              : prev.transportByPlace
+          }));
+        }
       }
-      if (getSupabaseSession()) {
+      const activeSession = getSupabaseSession();
+      if (activeSession) {
+        const sessionEmail = String(activeSession.user?.email || '').trim().toLowerCase();
+        if (sessionEmail) {
+          const teacherList = mappedTeachers.length > 0 ? mappedTeachers : teachers;
+          const exactTeacher = teacherList.find((t) => String(t.email || '').trim().toLowerCase() === sessionEmail);
+          if (exactTeacher) {
+            setLoggedInTeacher(exactTeacher);
+          } else {
+            const fallbackName = activeSession.user?.user_metadata?.full_name || sessionEmail.split('@')[0];
+            setLoggedInTeacher({
+              id: activeSession.user?.id || sessionEmail,
+              full_name: fallbackName,
+              email: sessionEmail,
+              designation: 'Faculty Member',
+              subject: ''
+            });
+          }
+        }
         const assigned = await fetchMyAssignedClasses();
         if (Array.isArray(assigned)) {
           setTeacherAssignedClasses(assigned);
@@ -1307,7 +1410,7 @@ export default function App() {
           return;
         }
         try {
-          const { role } = await supabaseSignIn(inputUser, inputPass);
+          const { role, user } = await supabaseSignIn(inputUser, inputPass);
           if (role !== 'teacher' && role !== 'super_admin') {
             await supabaseSignOut();
             setLoginError('Access denied: Teacher or Administrator account required.');
@@ -1316,7 +1419,15 @@ export default function App() {
           setLoginError('');
           setUserRole(role === 'super_admin' ? 'super_admin' : 'teacher');
           const matchedByEmail = teachers.find((t) => (t.email || '').toLowerCase() === inputUser.toLowerCase());
-          setLoggedInTeacher(matchedByEmail || teachers[0] || INITIAL_TEACHERS[0]);
+          setLoggedInTeacher(
+            matchedByEmail || {
+              id: user?.id || inputUser,
+              full_name: user?.user_metadata?.full_name || inputUser.split('@')[0],
+              email: inputUser,
+              designation: 'Faculty Member',
+              subject: ''
+            }
+          );
           const assigned = role === 'super_admin' ? [] : await fetchMyAssignedClasses();
           setTeacherAssignedClasses(assigned);
           if (assigned.length > 0 && !assigned.includes('All Class')) {
@@ -2364,6 +2475,10 @@ export default function App() {
               setSchoolProfile={setSchoolProfile}
               handleBrandingUpload={handleBrandingUpload}
               showToast={showToast}
+              classLevels={CLASS_LEVELS}
+              feeStructure={feeStructure}
+              setFeeStructure={setFeeStructure}
+              onSaveFeeStructure={handleSaveFeeStructure}
             />
           )}
 
@@ -2412,7 +2527,7 @@ export default function App() {
                           setFeeFilterClass(cls);
                           const filteredStu = cls === 'All' ? students : students.filter(s => s.class_id === cls);
                           if (filteredStu.length > 0) {
-                            setFeeForm({ ...feeForm, student_id: filteredStu[0].id });
+                            applyStudentFeeAutoFill(filteredStu[0].id);
                           }
                         }}
                         className="w-full px-2 py-1 rounded-lg border border-white/20 text-xs bg-[rgba(0,240,255,0.3)] text-white font-bold"
@@ -2428,7 +2543,7 @@ export default function App() {
                       <label className="text-[9px] font-bold text-slate-400 block mb-0.5">Select Student</label>
                       <select
                         value={feeForm.student_id}
-                        onChange={(e) => setFeeForm({ ...feeForm, student_id: e.target.value })}
+                        onChange={(e) => applyStudentFeeAutoFill(e.target.value)}
                         className="w-full px-2 py-1 rounded-lg border border-white/20 text-xs bg-[rgba(0,240,255,0.3)] text-white font-bold"
                       >
                         {(feeFilterClass === 'All' ? students : students.filter(s => s.class_id === feeFilterClass)).map(s => (
@@ -4886,6 +5001,7 @@ export default function App() {
                   phone: fd.get('mobile_no'),
                   alternative_number: sanitizeText(fd.get('alternative_number'), 20),
                   car_needed: fd.get('car_needed'),
+                  transport_place: sanitizeText(fd.get('transport_place'), 80),
                   distance_from_school: sanitizeText(fd.get('distance_from_school'), 40),
                   road_side_landmark: sanitizeText(fd.get('road_side_landmark'), 120),
                   parent_qualification: fd.get('parent_qualification'),
@@ -4921,6 +5037,7 @@ export default function App() {
                     road_side_landmark: newStu.road_side_landmark,
                     distance_from_school: newStu.distance_from_school,
                     car_needed: newStu.car_needed || null,
+                    transport_place: newStu.transport_place || null,
                     parent_qualification: newStu.parent_qualification,
                     mobile_no: newStu.mobile_no,
                     alternative_number: newStu.alternative_number,
@@ -5084,6 +5201,17 @@ export default function App() {
                     <option value="">Select</option>
                     <option value="Yes">Yes</option>
                     <option value="No">No</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-300 block mb-1">Place (Transport Stop)</label>
+                  <select name="transport_place" defaultValue="" className="w-full px-3 py-2 rounded-xl border border-white/20 text-xs bg-[rgba(0,240,255,0.3)] text-white">
+                    <option value="">Select Place</option>
+                    {(feeStructure.transportByPlace || []).map((item) => (
+                      <option key={item.place} value={item.place}>
+                        {item.place} (₹{item.amount})
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -5416,6 +5544,7 @@ export default function App() {
                   phone: fd.get('mobile_no'),
                   alternative_number: sanitizeText(fd.get('alternative_number'), 20),
                   car_needed: fd.get('car_needed'),
+                  transport_place: sanitizeText(fd.get('transport_place'), 80),
                   distance_from_school: sanitizeText(fd.get('distance_from_school'), 40),
                   road_side_landmark: sanitizeText(fd.get('road_side_landmark'), 120),
                   parent_qualification: fd.get('parent_qualification'),
@@ -5580,6 +5709,17 @@ export default function App() {
                     <option value="">Select</option>
                     <option value="Yes">Yes</option>
                     <option value="No">No</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-300 block mb-1">Place (Transport Stop)</label>
+                  <select name="transport_place" defaultValue={editingStudent.transport_place || ''} className="w-full px-3 py-2 rounded-xl border border-white/20 text-xs bg-[rgba(0,240,255,0.3)] text-white">
+                    <option value="">Select Place</option>
+                    {(feeStructure.transportByPlace || []).map((item) => (
+                      <option key={item.place} value={item.place}>
+                        {item.place} (₹{item.amount})
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

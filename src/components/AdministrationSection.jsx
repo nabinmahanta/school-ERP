@@ -13,7 +13,11 @@ import {
   Mail,
   MapPin,
   Calendar,
-  Sparkles
+  Sparkles,
+  Plus,
+  Trash2,
+  CreditCard,
+  Bus
 } from 'lucide-react';
 import { KALogo } from './Marksheet.jsx';
 
@@ -21,8 +25,65 @@ export default function AdministrationSection({
   schoolProfile,
   setSchoolProfile,
   handleBrandingUpload,
-  showToast
+  showToast,
+  classLevels = [],
+  feeStructure,
+  setFeeStructure,
+  onSaveFeeStructure
 }) {
+  const [newPlaceName, setNewPlaceName] = useState('');
+  const [newPlaceFare, setNewPlaceFare] = useState('');
+
+  const handleTuitionChange = (cls, rawVal) => {
+    const val = Math.max(0, Number(rawVal) || 0);
+    setFeeStructure((prev) => ({
+      ...prev,
+      tuitionByClass: {
+        ...(prev?.tuitionByClass || {}),
+        [cls]: val
+      }
+    }));
+  };
+
+  const handleAddTransportPlace = (e) => {
+    e.preventDefault();
+    const place = newPlaceName.trim();
+    const amount = Math.max(0, Number(newPlaceFare) || 0);
+    if (!place) {
+      showToast('Please enter a place name.');
+      return;
+    }
+    setFeeStructure((prev) => {
+      const existing = Array.isArray(prev?.transportByPlace) ? prev.transportByPlace : [];
+      const existsIdx = existing.findIndex((item) => item.place.toLowerCase() === place.toLowerCase());
+      const nextList =
+        existsIdx >= 0
+          ? existing.map((item, idx) => (idx === existsIdx ? { place, amount } : item))
+          : [...existing, { place, amount }];
+      return { ...prev, transportByPlace: nextList };
+    });
+    setNewPlaceName('');
+    setNewPlaceFare('');
+    showToast(`Added transport place: ${place} (₹${amount})`);
+  };
+
+  const handleTransportAmountChange = (placeName, rawVal) => {
+    const amount = Math.max(0, Number(rawVal) || 0);
+    setFeeStructure((prev) => ({
+      ...prev,
+      transportByPlace: (prev?.transportByPlace || []).map((item) =>
+        item.place === placeName ? { ...item, amount } : item
+      )
+    }));
+  };
+
+  const handleDeleteTransportPlace = (placeName) => {
+    setFeeStructure((prev) => ({
+      ...prev,
+      transportByPlace: (prev?.transportByPlace || []).filter((item) => item.place !== placeName)
+    }));
+    showToast(`Removed transport place: ${placeName}`);
+  };
   const [formData, setFormData] = useState({
     school_name: schoolProfile.school_name || 'Karchadanga Kalachand Academy',
     affiliation_no: schoolProfile.affiliation_no || '1730492',
@@ -363,6 +424,127 @@ export default function AdministrationSection({
           </div>
         </div>
       </div>
+
+      {/* 4. Fee Structure: Class-wise Tuition Fee & Place-wise Transport Fee */}
+      {feeStructure && setFeeStructure && (
+        <div className="glass-panel p-6 sm:p-7 space-y-6 text-white">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div>
+              <h3 className="font-extrabold text-white text-base flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-emerald-400" /> Fee Structure
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Set class-wise monthly Tuition Fees and place-wise Transport Fees. Fee Collection auto-fills these amounts per student.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (onSaveFeeStructure) {
+                  onSaveFeeStructure(feeStructure);
+                } else {
+                  showToast('Fee Structure saved!');
+                }
+              }}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow shrink-0 self-start sm:self-auto transition"
+            >
+              <Save className="w-4 h-4" /> Save Fee Structure
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Tuition Fee (Class-wise) */}
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+              <h4 className="font-bold text-white text-sm flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-cyan-400" /> Tuition Fee (Class-wise)
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {classLevels.map((cls) => (
+                  <div key={cls} className="flex items-center justify-between gap-2 bg-black/25 border border-white/10 rounded-xl px-3 py-2">
+                    <span className="text-xs font-bold text-slate-200">{cls}</span>
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs text-slate-400">₹</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={feeStructure.tuitionByClass?.[cls] ?? 0}
+                        onChange={(e) => handleTuitionChange(cls, e.target.value)}
+                        className="w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-950 text-xs font-mono font-bold text-right"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Transport Fee (Place-wise) */}
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3">
+              <h4 className="font-bold text-white text-sm flex items-center gap-2">
+                <Bus className="w-4 h-4 text-amber-400" /> Transport Fee (Place-wise)
+              </h4>
+              <form onSubmit={handleAddTransportPlace} className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={newPlaceName}
+                  onChange={(e) => setNewPlaceName(e.target.value)}
+                  placeholder="Place name (e.g. Gazole)"
+                  className="flex-1 min-w-[140px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-semibold"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  value={newPlaceFare}
+                  onChange={(e) => setNewPlaceFare(e.target.value)}
+                  placeholder="₹ Fare"
+                  className="w-24 px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 placeholder:text-slate-400 text-xs font-mono font-bold text-right"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold flex items-center gap-1 transition"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add
+                </button>
+              </form>
+
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {(feeStructure.transportByPlace || []).length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-4">No transport places added yet.</p>
+                ) : (
+                  (feeStructure.transportByPlace || []).map((item) => (
+                    <div
+                      key={item.place}
+                      className="flex items-center justify-between gap-2 bg-black/25 border border-white/10 rounded-xl px-3 py-2"
+                    >
+                      <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        {item.place}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-slate-400">₹</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={item.amount}
+                          onChange={(e) => handleTransportAmountChange(item.place, e.target.value)}
+                          className="w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-950 text-xs font-mono font-bold text-right"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTransportPlace(item.place)}
+                          className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/20 transition"
+                          title={`Remove ${item.place}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

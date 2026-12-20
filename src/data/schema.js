@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS students (
   road_side_landmark TEXT,
   distance_from_school TEXT,
   car_needed TEXT CHECK (car_needed IN ('Yes', 'No')),
+  transport_place TEXT,
   parent_qualification TEXT,
   mobile_no TEXT NOT NULL,
   alternative_number TEXT,
@@ -170,6 +171,7 @@ CREATE TABLE IF NOT EXISTS school_settings (
   logo_url TEXT,
   seal_url TEXT,
   principal_signature_url TEXT,
+  fee_structure JSONB DEFAULT '{}'::jsonb,
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
