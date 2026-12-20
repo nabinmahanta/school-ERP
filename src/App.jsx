@@ -1830,26 +1830,6 @@ export default function App() {
                 </button>
               </form>
 
-              {/* Connection Status Pill */}
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
-                    supabaseEnabled
-                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
-                      : 'bg-amber-500/15 text-amber-300 border-amber-400/30'
-                  }`}
-                >
-                  <span className={`w-2 h-2 rounded-full ${supabaseEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-                  {supabaseEnabled ? 'Supabase Connected' : 'Local Demo Mode (Supabase not configured)'}
-                </span>
-                {r2Enabled && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
-                    <span className="w-2 h-2 rounded-full bg-cyan-400" />
-                    R2 Storage Active
-                  </span>
-                )}
-              </div>
-
               {/* Demo Credentials Box (Shown only in Local Demo Mode) */}
               {!supabaseEnabled && (
                 <div className="mt-4 rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 text-xs text-slate-300 backdrop-blur-md">
@@ -3583,6 +3563,49 @@ export default function App() {
                                 )}
                               </div>
                               <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const suggested = `${ex.exam_name} (Copy)`;
+                                    const newName = window.prompt('Enter name for the copied examination:', suggested);
+                                    if (!newName || !newName.trim()) return;
+                                    const copiedExam = {
+                                      id: `ex-${Date.now()}`,
+                                      exam_name: newName.trim(),
+                                      class_id: ex.class_id || 'All Class',
+                                      session: ex.session || '2026-27',
+                                      start_date: ex.start_date || '',
+                                      end_date: ex.end_date || '',
+                                      center_name: ex.center_name || 'Main Academic Block - Hall A & B',
+                                      subjects: Array.isArray(ex.subjects) && ex.subjects.length
+                                        ? ex.subjects.map((sub) => ({ ...sub }))
+                                        : buildExamSubjects(),
+                                      routine: Array.isArray(ex.routine) && ex.routine.length
+                                        ? ex.routine.map((r) => ({ ...r }))
+                                        : buildRoutine()
+                                    };
+                                    setExams((prev) => [copiedExam, ...prev]);
+                                    queueOrSync({
+                                      type: 'supabase_insert',
+                                      table: 'exams',
+                                      payload: {
+                                        exam_name: copiedExam.exam_name,
+                                        class_id: copiedExam.class_id,
+                                        session: copiedExam.session,
+                                        start_date: copiedExam.start_date || null,
+                                        end_date: copiedExam.end_date || null,
+                                        center_name: copiedExam.center_name,
+                                        subjects: copiedExam.subjects,
+                                        routine: copiedExam.routine
+                                      }
+                                    });
+                                    showToast(`Copied Exam: ${copiedExam.exam_name}`);
+                                  }}
+                                  className="px-3 py-2 rounded-xl bg-emerald-600/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold hover:bg-emerald-600 hover:text-white transition"
+                                  title="Duplicate this exam with all subjects and marks"
+                                >
+                                  Copy
+                                </button>
                                 <button
                                   onClick={() => {
                                     setEditingExamId(ex.id);
